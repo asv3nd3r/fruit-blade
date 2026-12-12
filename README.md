@@ -16,6 +16,12 @@ Each press gives you **one swing**. Wait for the gold ring in the center, then t
 
 A perfectly timed slice earns **3×** the base score. Chain ten slices together for a **10×** combo multiplier. At that point, a single perfect cut is worth **3,000 points**.
 
+Watch the cherry blossom in the corner. Each successful swing adds **5%** charge, or **10%** for a perfect cut, even if you slice several fruit at once. A petal lights up every 20%. Misses and damage leave your charge intact.
+
+When the fifth petal lights up and you hear the bell, press **R** or tap the flower for **Sakura Burst**. The rain freezes and every fruit in the air splits at once. Save it for a crowded bend or use it to recover from a miss. If the road is empty, you keep your charge.
+
+Each fruit caught in the burst earns 100 points times your current combo multiplier. The burst refreshes the combo timer without increasing the combo or charging the next burst.
+
 For a quieter trip, choose **Free roam**. You can explore the pass without incoming fruit. Turn down the music and effects in **Sound** to hear just the rain and the forest.
 
 ## Leaderboard
@@ -33,6 +39,7 @@ The game uses [Unbase](https://www.unbase.dev/docs/leaderboards) for rankings. I
 | Move and sprint | WASD, hold Shift to sprint | Push the left stick to the edge to sprint |
 | Look around | Mouse or arrow keys | Drag across the scene |
 | Slice | Left-click or press E | Tap the sword once per swing |
+| Sakura Burst | Press R | Tap the flower |
 | Slow motion | Hold right click or toggle Q | Tap the hourglass |
 | Jump and crouch | Space and C | Up and down arrows |
 | Flashlight | F | Light icon |
@@ -61,7 +68,7 @@ npm start
 
 Open [the development server](http://127.0.0.1:4217/). Set `PORT` to use a different port. Reloading the page rebuilds the JavaScript bundle.
 
-- `npm test` checks movement over five kilometers, road continuity, field of view, input, swing timing, audio and leaderboard behavior without posting live scores.
+- `npm test` checks movement over five kilometers, road continuity, field of view, input, swing timing, Sakura Burst, audio and leaderboard behavior without posting live scores.
 - `npm run build` rebuilds the static site in `docs/`. GitHub Pages serves this directory from `main`. Commit the rebuilt files alongside source changes.
 
 The local build and offline export work without any service credentials. Only the published site contacts the shared leaderboard. To run a separate competition, apply [leaderboard.json](leaderboard.json) to your own Unbase project with your site's origin, use its **publishable** key in [ranking.js](ranking.js), and update the site check in [leaderboard.js](leaderboard.js). Keep the owner key out of the browser and the repository.

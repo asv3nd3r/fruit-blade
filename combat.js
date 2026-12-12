@@ -1,16 +1,16 @@
 import * as T from 'three'
 import {point,heading,shoulder} from './course.js'
 import {makeFruits} from './fruits.js'
+import {impactAt,releaseAt,fadeAt} from './sakura.js'
 
-const {PI,sin,cos,max,min,exp,random}=Math
+const {PI,sin,cos,max,min,exp}=Math
 const V=(...args)=>new T.Vector3(...args)
 const clamp=(n,lo=0,hi=1)=>max(lo,min(n,hi))
-const range=(a,b)=>a+(b-a)*random()
 const duration=.40, comboLife=2.8, missDelay=.55, maxLead=.50
 const radii=[.415,.34,.332,.33,.354]
 
 // Elongated, lit beads. One instanced draw covers all active splashes.
-function spray(scene,colors){
+function spray(scene,colors,range){
  const limit=384
  const shader=new T.ShaderMaterial({
   vertexShader:`
@@ -54,7 +54,7 @@ function spray(scene,colors){
   for(let i=0;i<54;i++){
    const b=beads[cursor]
    cursor=(cursor+1)%limit
-   const a=i<19?tilt+PI*.5+range(-.31,.31)+PI*(i%2):random()*PI*2
+   const a=i<19?tilt+PI*.5+range(-.31,.31)+PI*(i%2):range(0,2*PI)
    const speed=range(1.3,5.3)
    b.v.set(cos(a)*speed,sin(a)*speed,range(-2.15,1.42)).applyQuaternion(view)
    b.p.copy(f.root.position).addScaledVector(b.v,range(.017,.079))
@@ -131,16 +131,17 @@ function showcase(camera,scene,make,juice){
  return {group,update}
 }
 
-export function mission(api,audio,models=makeFruits(api)){
+export function mission(api,audio,models=makeFruits(api),random=Math.random){
  const {scene,camera,G}=api
  const {make,count,colors}=models
  const stats={},live=[],pieces=[],queue=[]
- const juice=spray(scene,colors)
+ const range=(a,b)=>a+(b-a)*random()
+ const juice=spray(scene,colors,range)
  const menuFruit=showcase(camera,scene,make,juice)
  const pool=Array.from({length:count*3},()=>[])
  const light=G?.emberA?.value
  const delta=V(),drive=V()
- let wave,serial,next,side,freeze,invincible,wait,contact,onCue
+ let wave,serial,next,side,freeze,invincible,wait,contact,onCue,earned,pending
  function acquire(id,part){
   const root=pool[id*3+1+part].pop()||make(id,part)
   scene.add(root)
@@ -158,15 +159,49 @@ export function mission(api,audio,models=makeFruits(api)){
   menuFruit.group.visible=false;juice.clear()
   if(light)light.w=0
   wave=serial=freeze=invincible=wait=0;side=-1;next=.23;onCue=contact=false
+  earned=0;pending=false
   Object.assign(stats,{free,phase:-1,recovery:0,kills:0,score:0,combo:0,bestCombo:0,comboTime:0,
+   charge:0,burstAge:-1,burstCount:0,burstPoints:0,emptyCue:0,readyCue:0,
    shield:5,hurt:0,flash:0,precise:0,target:null,nearest:null,dead:false,done:false,warning:false})
  }
  function swing(player){
-  if(stats.phase>=0||stats.recovery>0||stats.dead)return false
-  stats.phase=0;contact=false;onCue=!!stats.target
+  if(stats.phase>=0||stats.recovery>0||stats.dead||stats.burstAge>=0&&stats.burstAge<releaseAt)return false
+  stats.phase=0;contact=false;onCue=!!stats.target;earned=0
   player.side=side=-side
   audio.slash(side)
   return true
+ }
+ function charge(perfect){
+  // A later perfect cut in the same sweep can upgrade its award, never stack it.
+  const value=perfect?10:5
+  if(earned>=value||stats.charge===100)return
+  stats.charge=min(100,stats.charge+value-earned)
+  earned=value
+  if(stats.charge===100){stats.readyCue=2.6;audio.readyBell()}
+ }
+ function burst(player){
+  if(stats.free||stats.dead||stats.charge<100||stats.burstAge>=0)return false
+  if(!live.length){stats.emptyCue=.7;return false}
+  stats.charge=stats.emptyCue=stats.readyCue=stats.recovery=stats.precise=stats.flash=freeze=0
+  stats.phase=-1;stats.burstAge=0;stats.burstCount=live.length
+  stats.target=stats.nearest=null;stats.warning=false
+  player.side=side=-side
+  pending=true
+  api.sakura?.prime(live)
+  audio.burstStart()
+  return true
+ }
+ // The effect and run timer use real time. The road, rain and volleys share a
+ // second clock which stops at activation and eases back in after the cut.
+ function worldDelta(dt){
+  stats.emptyCue=max(0,stats.emptyCue-dt)
+  stats.readyCue=max(0,stats.readyCue-dt)
+  const age=stats.burstAge
+  if(age<0)return dt
+  stats.burstAge=age+dt
+  if(stats.burstAge>=fadeAt)stats.burstAge=-1
+  const since=age+dt-impactAt
+  return min(dt,max(0,since))*clamp(since/.21)
  }
 
  function waveAt(player){
@@ -226,13 +261,14 @@ export function mission(api,audio,models=makeFruits(api)){
   // Walking or standing still must not leave a fruit in range for its entire arc.
   f.cuttable=f.span-f.age<=maxLead&&f.dist<3.35+f.radius&&delta.dot(player.dir)>.56*f.dist
  }
- function split(f,player){
+ function split(f,player,mass=false){
   const angle=(side>0?.52:.40)-PI*.5
   const speed=clamp(player.vel.dot(player.dir),0,7)
   drive.set(0,0,-speed*.82-min(1.55,1.25/f.dist)).applyQuaternion(camera.quaternion)
   for(const part of [-1,1]){
    const root=acquire(f.id,part)
    const v=V(cos(angle)*part*2.17,sin(angle)*part*1.85,range(-.31,.31))
+   if(mass)v.multiplyScalar(1.45)
    v.applyQuaternion(camera.quaternion).add(drive)
    v.y+=1.43
    root.position.copy(f.root.position)
@@ -241,16 +277,33 @@ export function mission(api,audio,models=makeFruits(api)){
   }
   juice.burst(f,camera.quaternion,angle,drive)
   if(light)light.set(...f.root.position,1.8)
+  stats.kills++
+  if(mass)return
   if(!contact){freeze=.04;contact=true}
   player.kick=.56
   stats.flash=.20;stats.comboTime=1
-  stats.kills++;stats.combo++
+  stats.combo++
   stats.bestCombo=max(stats.bestCombo,stats.combo)
   // A fruit can enter an early swing, but the bonus requires starting on the cue.
   const perfect=onCue&&f.dist>=1.30&&f.dist<=3.40
+  charge(perfect)
   if(perfect)stats.precise=.62
   stats.score+=(perfect?300:100)*min(stats.combo,10)
   audio.slice(f.id,stats.combo,perfect,f.flank)
+ }
+ function detonate(player){
+  // No flight or wave updates during the wind-up: live is exactly the set
+  // present on the button press. Fruit still waiting in queue is untouched.
+  pending=false
+  while(live.length){
+   split(live[live.length-1],player,true)
+   recycle(live,live.length-1)
+  }
+  stats.burstPoints=stats.burstCount*100*clamp(stats.combo,1,10)
+  stats.score+=stats.burstPoints
+  stats.comboTime=stats.combo?1:0
+  stats.flash=.24;player.kick=.87
+  audio.burstHit()
  }
  function effects(dt){
   for(let i=pieces.length-1;i>=0;i--){
@@ -281,6 +334,10 @@ export function mission(api,audio,models=makeFruits(api)){
  function update(dt,t,player,menu){
   menuFruit.group.visible=menu
   if(menu){menuFruit.update(t);return}
+  if(pending){
+   if(stats.burstAge<impactAt)return
+   detonate(player)
+  }
   stats.flash=max(0,stats.flash-dt)
   stats.precise=max(0,stats.precise-dt)
   stats.hurt=max(0,stats.hurt-1.6*dt)
@@ -336,5 +393,5 @@ export function mission(api,audio,models=makeFruits(api)){
   effects(step)
  }
  reset()
- return {update,reset,swing,stats}
+ return {update,reset,swing,burst,worldDelta,stats}
 }

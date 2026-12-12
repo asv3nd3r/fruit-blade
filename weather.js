@@ -160,6 +160,7 @@ void main(){
 export const finish=common+`
 varying vec2 U;
 uniform sampler2D frame,depth,vol,bloom1,bloom2,bloom3,bloom4;
+uniform vec4 sakura,cuts[5];
 uniform vec2 px;
 uniform mat4 inv;
 uniform vec3 viewEye;
@@ -199,11 +200,44 @@ vec3 glow(vec3 light){
 vec3 blur(sampler2D m,vec2 dx){
  return (texture2D(m,U).rgb*4.+texture2D(m,U+dx).rgb+texture2D(m,U-dx).rgb+texture2D(m,U+vec2(-dx.x,dx.y)).rgb+texture2D(m,U+vec2(dx.x,-dx.y)).rgb)*.125;
 }
+// Signed time around the break. Each luminous edge races from one side of
+// the frame to the other before all fruit split on the same frame.
+vec3 blossom(vec3 col,vec2 ratio,float t,float r){
+ float wind=smoothstep(-.42,-.22,t)*(1.-smoothstep(-.025,.105,t));
+ float impact=exp(-abs(t-.022)*16.);
+ vec3 dusk=vec3(.18,.23,.40)*dot(col,vec3(.28,.61,.11));
+ col=mix(col,dusk,wind*(.53+.21*smoothstep(.12,.65,r)));
+ col+=vec3(.26,.012,.105)*wind*smoothstep(.2,.85,r);
+ float f=0.,mist=0.;
+ for(int i=0;i<5;i++){
+  vec4 cut=cuts[i];
+  vec2 q=(U-cut.xy)*ratio;
+  float u=dot(q,cut.zw),v=dot(q,vec2(-cut.w,cut.z));
+  float age=t+.372-float(i)*.068;
+  float tip=mix(-1.5,1.5,smoothstep(0.,.165,age));
+  float lead=mod(float(i),2.)<.5?u:-u;
+  float path=abs(v-.026*u*u);
+  float amount=smoothstep(0.,.04,age)*(1.-smoothstep(.01,.20,t));
+  float reach=(1.-smoothstep(tip-.18,tip,lead))*amount*exp(-u*u*.92);
+  float spark=exp(-abs(tip-lead)*19.-path*83.)*amount;
+  float edge=1.-smoothstep(.0007,.0017+px.y,path);
+  f+=reach*(edge+.38*exp(-path*382.))*(.32+.62*exp(-age*4.5))+spark;
+  mist+=reach*(.5*exp(-path*66.)+.11*exp(-path*16.))+.83*spark;
+ }
+ float wave=exp(-abs(r-.024-max(0.,t)*2.8)*24.)*smoothstep(-.04,.04,t)*(1.-smoothstep(.12,.37,t));
+ col+=vec3(1.,.10,.46)*mist+vec3(1.,.83,.81)*f;
+ col+=vec3(1.,.31,.57)*(.43*wave*sakura.y+.17*impact*sakura.z);
+ return col;
+}
 void main(){
  vec3 center=unproject(U,texture2D(depth,U).r);
  float ao=shade(center);
  float v=length((U-.5)*vec2(1.36,1.12));
  vec2 d=(U-.5)*.00145*v*v;
+ vec2 ratio=vec2(px.y/px.x,1.);
+ float st=sakura.x;
+ float r=length((U-.5)*ratio);
+ if(st>-.43&&st<.32)d+=(U-.5)*.018*exp(-abs(st)*14.)*sakura.y;
  vec3 col=vec3(texture2D(frame,U+d).r,texture2D(frame,U).g,texture2D(frame,U-d).b);
  vec3 air=blur(vol,px*1.12);
  col=col*ao+air;
@@ -214,6 +248,7 @@ void main(){
  col=max(col-vec3(.0028,.0019,.0008),vec3(.0));
  col=col*(1.+.133*col)/(.91+col);
  col=pow(max(vec3(.00001),col),vec3(.483,.474,.455));
+ if(st>-.43&&st<.37)col=blossom(col,ratio,st,r);
  col+=vec3(.001,.003,.007);
  float grain=hash3(gl_FragCoord.xy+mod(time,16.)*51.).x-.5;
  col+=grain*.013;

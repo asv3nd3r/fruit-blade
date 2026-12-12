@@ -235,6 +235,54 @@ export class Sound{
   }
   this.play('swish-b',rand(.09,.19)*strength,-side*.2,rand(.76,1.04),.038)
  }
+ // Synthesized partials sit above the koto, with a falling sub note on release.
+ resonance(from,to,level,decay,delay=0){
+  const c=this.ctx,t=c.currentTime+delay
+  const src=c.createOscillator(),env=gain(c,this.fx,0)
+  src.frequency.setValueAtTime(from,t)
+  src.frequency.exponentialRampToValueAtTime(to,t+Math.min(.19,decay))
+  env.gain.setValueAtTime(0,t)
+  env.gain.linearRampToValueAtTime(level,t+.006)
+  env.gain.exponentialRampToValueAtTime(.0001,t+decay)
+  src.connect(env);src.start(t);src.stop(t+decay+.01)
+  this.voices.add(src)
+  src.onended=()=>this.voices.delete(src)
+ }
+ readyBell(){
+  if(!this.ctx||this.muted)return
+  this.play('bell',.28,0,.91,.065)
+  for(const [note,delay] of [[880,.06],[1174.66,.18]]){
+   this.resonance(note,note,.074,1.13,delay)
+   this.resonance(note*2.72,note*2.713,.024,.47,delay)
+  }
+ }
+ burstStart(){
+  if(!this.ctx)return
+  const g=this.duck.gain,t=this.ctx.currentTime
+  g.cancelScheduledValues(t)
+  g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(.07,t+.051)
+  if(this.muted)return
+  this.play('bell',.35,0,.62)
+  this.resonance(587.33,586,.09,.91)
+  this.resonance(1218,1214,.034,.61)
+  this.play('swish-f',.29,-.84,1.36,.05,this.fx,.15)
+  this.play('swish-e',.32,.82,1.45,.17,this.fx,.135)
+  this.play('swish-d',.43,-.58,1.54,.256,this.fx,.18)
+ }
+ burstHit(){
+  if(!this.ctx)return
+  const g=this.duck.gain,t=this.ctx.currentTime
+  g.cancelScheduledValues(t)
+  g.setValueAtTime(.07,t);g.linearRampToValueAtTime(1,t+.096)
+  if(this.muted)return
+  this.resonance(152,48,.52,.83)
+  this.resonance(252,84,.12,.32)
+  this.play('thud',.51,0,.74)
+  this.play('melon-b',.51,-.42,.92)
+  this.play('juice',.56,.37,1.12,.029)
+  this.play('koto',.28,0,2**(2/12),.045)
+  this.play('koto',.2,.32,2**(9/12),.121)
+ }
  slice(id,combo,perfect,side){
   if(!this.ctx)return
   const t=this.ctx.currentTime

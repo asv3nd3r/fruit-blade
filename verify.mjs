@@ -72,7 +72,14 @@ function checkPresses(touch){
    dispatch(window,'keyup',{code:'KeyE'})
    dispatch(window,'keydown',{code:'KeyE'})
   }
+  const burst=()=>touch?els.sakura.onpointerdown():dispatch(window,'keydown',{code:'KeyR'})
+  burst()
+  assert.equal(pad.read(.016).burst,true)
+  if(!touch)dispatch(window,'keydown',{code:'KeyR',repeat:true})
+  assert.equal(pad.read(.016).burst,false)
+  burst()
   pad.pause();pad.play()
+  assert.equal(pad.read(.016).burst,false)
   assert.equal(pad.read(.016).slash,false)
  }finally{
   delete globalThis.matchMedia;delete globalThis.document;delete globalThis.window
@@ -81,15 +88,18 @@ function checkPresses(touch){
 checkPresses(false);checkPresses(true)
 
 // Keep collision, scoring and the fruit clock intact without creating a WebGL context.
-const sounds={step(){},slash(){},slice(){},hurt(){}}
+const cues=[]
+const sounds={step(){},slash(){},slice(){},hurt(){},
+ readyBell(){cues.push('ready')},burstStart(){cues.push('start')},burstHit(){cues.push('hit')}}
 const runner=new Motor({wallX:()=>-2.6},new PerspectiveCamera(),sounds,settings)
 const run=mission({camera:runner.view,scene:new Scene()},sounds,
- {make:()=>new Group(),count:5,colors:[0,1,2,3,4]})
+ {make:()=>new Group(),count:5,colors:[0,1,2,3,4]},()=>.1)
 const stepRun=(seconds,slow=false)=>{
  for(let i=0;i<Math.round(seconds*100);i++){
-  runner.update(.01,{...move,focus:slow},0,i*.01)
+  const dt=run.worldDelta(.01)
+  if(dt>0)runner.update(dt,{...move,focus:slow},0,i*.01)
   runner.pose(i*.01,0,false)
-  run.update(.01,i*.01,runner,false)
+  run.update(dt,i*.01,runner,false)
  }
 }
 assert.ok(run.swing(runner))
@@ -107,16 +117,107 @@ assert.ok(run.swing(runner))
 stepRun(.48)
 assert.equal(run.stats.kills,1)
 assert.equal(run.stats.score,300)
+assert.equal(run.stats.charge,10)
+assert.equal(run.burst(runner),false)
 assert.equal(run.stats.recovery,0)
 assert.ok(run.swing(runner))
 stepRun(.45)
 assert.ok(run.stats.recovery>0)
+assert.equal(run.stats.charge,10)
+stepRun(2)
+assert.equal(run.stats.shield,4)
+assert.equal(run.stats.charge,10)
 run.reset(true)
 assert.ok(run.swing(runner))
 stepRun(.45)
 assert.equal(run.stats.recovery,0)
 assert.ok(run.swing(runner))
 console.log('Single presses, held controls, misses, timed hits, slow motion and free roam verified.')
+
+// Force paired waves at 50 m so a sweep can hit twice and a burst can
+// distinguish the fruit already airborne from the second launch in the queue.
+const st=run.stats
+function paired(){
+ run.reset();runner.reset();runner.distance=50
+ cues.length=0
+}
+function checkBurst(){
+ move.run=false
+ paired()
+ stepRun(.24)
+ for(let i=0;i<190&&st.nearest.span-st.nearest.age>.56;i++)stepRun(.01)
+ assert.ok(!st.target)
+ assert.ok(run.swing(runner))
+ stepRun(.48)
+ assert.equal(st.kills,2)
+ assert.equal(st.charge,5)
+
+ paired()
+ for(let i=0;i<10;i++){
+  for(let frame=0;frame<250&&!st.target;frame++)stepRun(.01)
+  assert.ok(st.target)
+  assert.ok(run.swing(runner))
+  stepRun(.48)
+  assert.equal(st.kills,2*(i+1))
+  assert.equal(st.charge,10*(i+1))
+ }
+ assert.deepEqual(cues,['ready'])
+ stepRun(.65)
+ const {combo,score,kills}=st
+ assert.equal(combo,20)
+ assert.ok(run.burst(runner))
+ assert.equal(st.charge,0)
+ assert.equal(run.burst(runner),false)
+ const distance=runner.distance
+ stepRun(.4)
+ assert.equal(runner.distance,distance)
+ assert.equal(st.kills,kills)
+ assert.equal(run.swing(runner),false)
+ stepRun(.05)
+ assert.equal(st.kills,kills+2)
+ assert.equal(st.burstCount,2)
+ assert.equal(st.burstPoints,2000)
+ assert.equal(st.score,score+2000)
+ assert.equal(st.combo,combo)
+ assert.ok(st.comboTime>.99)
+ assert.equal(st.charge,0)
+ stepRun(1.15)
+ assert.deepEqual(cues,['ready','start','hit'])
+ assert.equal(st.burstAge,-1)
+
+ paired()
+ st.charge=100
+ assert.equal(run.burst(runner),false)
+ assert.equal(st.charge,100)
+ stepRun(.27)
+ assert.ok(run.burst(runner))
+ stepRun(.45)
+ assert.equal(st.kills,1)
+ assert.equal(st.score,100)
+ assert.equal(st.combo,0)
+ stepRun(.3)
+ assert.ok(st.nearest)
+ assert.equal(st.kills,1)
+
+ paired()
+ st.charge=100
+ assert.ok(run.swing(runner))
+ stepRun(.45)
+ assert.ok(st.recovery>0)
+ assert.ok(run.burst(runner))
+ assert.equal(st.recovery,0)
+ stepRun(.65,true)
+ assert.equal(st.kills,2)
+ assert.equal(st.shield,5)
+ assert.equal(st.charge,0)
+ assert.ok(run.swing(runner))
+ run.reset(true)
+ assert.equal(st.burstAge,-1)
+ assert.equal(st.charge,0)
+ assert.equal(run.burst(runner),false)
+}
+checkBurst()
+console.log('Sakura Burst charge, freeze, combo, queued fruit, rescue and reset verified.')
 
 assert.deepEqual(trackModes,['auto',...Object.keys(tracks)])
 for(const asset of ['foley','rain','cedars',...Object.keys(tracks).map(k=>'music-'+k)]){

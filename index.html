@@ -179,6 +179,33 @@ body.touch #cells i{width:19px;height:5px}
 #center.recovering i{opacity:0}
 #center.recovering:after{content:"";position:absolute;inset:-14px;border-radius:50%;background:conic-gradient(#ff9173 var(--remaining),#160d1599 0);mask:radial-gradient(closest-side,transparent 74%,#000 78%)}
 #center.recovering~#info{color:#ffad92}
+#sakura{position:absolute;pointer-events:auto;right:3.6vw;bottom:4.1vh;gap:13px;--pink:#ff9ab8;touch-action:none}
+#sakura svg{width:clamp(59px,8.1vh,83px);height:auto;overflow:visible;stroke:none;filter:drop-shadow(0 2px 5px #06101caa)}
+#sakura .disc{fill:#08121ed6;stroke:#f7dcd966;stroke-width:1}
+#sakura .petals{stroke:#fce2ea9c;stroke-width:1.25;fill:#884d686b}
+#sakura .lit{fill:url(#rose);stroke:#fff2e5}
+#chargeTrack{fill:none;stroke:var(--pink);stroke-width:2.8;transition:stroke-dashoffset .22s ease-out}
+#sakura.ready{color:#ffd1dc}
+#sakura.ready svg{animation:blossomPulse 1.6s ease-in-out infinite}
+#sakura.ready .disc{fill:#550f35da;stroke:#fff2ca}
+#sakura.ready #chargeTrack{stroke:#ffe7a4}
+@keyframes blossomPulse{
+ 0%,100%{transform:scale(1);filter:drop-shadow(0 0 5px #ff5285a1)}
+ 50%{transform:scale(1.08);filter:drop-shadow(0 0 12px #ff568f)}
+}
+#sakura .legend{text-shadow:0 1px 7px #020610;display:grid;justify-items:end;gap:5px;text-transform:uppercase;font:700 12px/1.1 var(--mono);letter-spacing:.06em}
+#sakura kbd{padding:1px 5px;border:1px solid #ffffff99;border-radius:4px;font:inherit;background:#050e17b8}
+#chargeLabel{color:var(--pink)}
+#info.bloom{color:#ffe0ea;text-shadow:0 0 22px #ff347c,0 2px 5px #350916;text-transform:uppercase;font-size:clamp(17px,2vw,33px);font-style:italic;font-weight:900;letter-spacing:.03em;white-space:nowrap}
+body.touch #sakura{right:calc(7vw + 83px);bottom:calc(8vh + 82px)}
+body.touch #sakura svg{width:62px}
+body.touch #sakura .legend{display:none}
+@media(max-width:370px){body.touch #sakura{right:calc(5vw + 80px)}}
+@media(max-width:740px){body:not(.touch) #sakura .legend b{display:none}}
+@media(max-width:600px){
+ body:not(.touch) #sakura{bottom:10vh}
+ body:not(.touch) #sakura .legend{display:none}
+}
 #cells i{background:#ff5965;height:8px}
 #cells .empty{background:#fff3}
 #prefs .item{min-height:clamp(40px,7.35vh,74px)}
@@ -497,6 +524,25 @@ body.touch #cells i{width:19px;height:5px}
   <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="3.4" d="M8 5v14m8-14v14"/></svg></button>
  </div>
  <div id="vitals"><span id="shieldText">HEALTH</span><div id="cells"><i></i><i></i><i></i><i></i><i></i></div></div>
+ <button id="sakura" aria-keyshortcuts="R" aria-label="Sakura Burst" hidden>
+  <span class="legend"><b>Sakura Burst</b><span><kbd>R</kbd> <span id="chargeLabel"></span></span></span>
+  <svg viewBox="0 0 80 80" aria-hidden="true">
+   <defs>
+    <linearGradient id="rose" x1="0" y1="1" x2="0" y2="0">
+     <stop stop-color="#df356d"/><stop offset=".66" stop-color="#ff99bb"/><stop offset="1" stop-color="#fff1eb"/>
+    </linearGradient>
+    <path id="petal" d="M40 35C32 30 26 20 32 14Q34 11 37 11L40 16L43 11Q46 11 48 14C54 20 48 30 40 35Z"/>
+   </defs>
+   <circle class="disc" cx="40" cy="40" r="37"/>
+   <circle id="chargeTrack" cx="40" cy="40" r="37" transform="rotate(-90 40 40)" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+   <g class="petals">
+    <use href="#petal"/><use href="#petal" transform="rotate(72 40 40)"/><use href="#petal" transform="rotate(144 40 40)"/>
+    <use href="#petal" transform="rotate(216 40 40)"/><use href="#petal" transform="rotate(288 40 40)"/>
+   </g>
+   <path d="M40 30L42 37L50 37L44 42L46 49L40 45L34 49L36 42L30 37L38 37Z" fill="#ffcf70"/>
+   <circle cx="40" cy="40" r="2.7" fill="#fff9e7"/>
+  </svg>
+ </button>
  <div id="center"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i></div>
  <svg id="confirm" viewBox="0 0 32 32"><path d="M6 6l5 5m10 10 5 5M6 26l5-5m10-10 5-5"/></svg>
  <svg id="bearing" viewBox="0 0 30 30" hidden><path d="m4 18 11-7 11 7" stroke-width="3"/></svg>

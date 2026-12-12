@@ -45,6 +45,7 @@ const translations = {
   "HEALTH": "ЗДОРОВЬЕ",
   "Move": "Движение",
   "Slice": "Взмах мечом",
+  "Sakura Burst": "Удар сакуры",
   "Slow motion": "Замедление",
   "Field of view": "Угол обзора",
   "Follow bends": "Автоповорот камеры",

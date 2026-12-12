@@ -27,6 +27,7 @@ function keys(touch){
   [tr('Бег','Sprint'),tr('Стик до упора','Push stick to the edge')],
   [tr('Обзор','Look'),tr('Свайп по сцене','Drag on the scene')],
   [tr('Взмах','Slice'),tr('Кнопка с мечом','Sword button')],
+  [tr('Удар сакуры','Sakura Burst'),tr('Цветок','Flower button')],
   [tr('Замедление','Slow motion'),tr('Песочные часы','Hourglass')],
   [tr('Прыжок и приседание','Jump and crouch'),tr('Стрелки ↑ / ↓','Arrows ↑ / ↓')],
   [tr('Фонарь и пауза','Light and pause'),tr('Справа сверху','Top right')]
@@ -35,6 +36,7 @@ function keys(touch){
   [tr('Обзор','Look'),tr('Мышь или стрелки','Mouse or arrow keys')],
   [tr('Бег','Sprint'),tr('Удерживай Shift','Hold Shift')],
   [tr('Взмах','Slice'),tr('ЛКМ или E','Left click or E')],
+  [tr('Удар сакуры','Sakura Burst'),'R'],
   [tr('Замедление','Slow motion'),tr('Удерживай ПКМ или нажми Q','Hold right click or toggle Q')],
   [tr('Прыжок / присесть','Jump / crouch'),tr('Пробел / C','Space / C')],
   [tr('Фонарь / звук / интерфейс','Light / audio / HUD'),'F / M / H'],
@@ -93,6 +95,10 @@ export function menus(control,audio,actions){
   hint.textContent=tr('Одно нажатие — один взмах. Нажми, когда в центре вспыхнет золотое кольцо, чтобы получить ×3. Если промахнёшься, дождись, пока исчезнет красная дуга.','Press once per swing. Time your tap with the gold ring for triple points. If you miss, wait for the red arc to disappear.')
   if(!control.touch)hint.textContent+=tr(' Если курсор виден, зажми мышь и тяни для обзора.',' If the cursor stays visible, drag to look around.')
   $('keys').append(hint)
+  const special=document.createElement('p')
+  special.style.cssText=hint.style.cssText
+  special.textContent=tr('Попадание даёт 5% заряда, точный взмах — 10%. Когда цветок раскроется, удар сакуры разрежет все фрукты в воздухе. Работает даже после промаха.','A hit charges the flower by 5%, a perfect swing by 10%. When it blooms, use Sakura Burst to slice every airborne fruit, even while recovering from a miss.')
+  $('keys').append(special)
  }
  fillKeys()
  $('controls').onclick=()=>sheet('keys');$('settings').onclick=()=>sheet('prefs');$('back').onclick=back

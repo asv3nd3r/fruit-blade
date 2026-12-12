@@ -229,7 +229,7 @@ function brush({scene,camera,G}){
  pos.setUsage(T.DynamicDrawUsage)
  const strength={value:0},stamp={value:0}
  const mat=new T.ShaderMaterial({
-   uniforms:{time:G.time,noiseMap:G.noiseMap,strength,stamp},
+   uniforms:{time:G.time,noiseMap:G.noiseMap,strength,stamp,sakura:G.sakura},
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,
    vertexShader:`
      varying vec2 U;
@@ -237,6 +237,7 @@ function brush({scene,camera,G}){
    fragmentShader:`
      varying vec2 U;
      uniform float time,strength,stamp;
+     uniform vec4 sakura;
      uniform sampler2D noiseMap;
      void main(){
        if(abs(time-stamp)>.0001)discard;
@@ -253,6 +254,7 @@ function brush({scene,camera,G}){
        sweep*=.66+.72*hairs;
        vec3 rgb=vec3(.044,.87,1.42)*sweep+vec3(.63,2.07,2.9)*lines;
        rgb+=vec3(.058,.29,.42)*exp(-abs(s)*8.);
+       if(sakura.x>-.43&&sakura.x<.2)rgb=rgb.bgr*vec3(1.6,.44,1.)+vec3(.2,.04,.75)*sweep;
        gl_FragColor=vec4(rgb*strength*taper*(1.-.71*age),1.);
      }`
  })

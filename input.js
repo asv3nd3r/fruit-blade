@@ -4,11 +4,11 @@ export function controls(canvas,player,settings,actions){
  let input={x:0,y:0,crouch:false,run:false,focus:false}
  const keys=new Set()
  let focus=false,toggle=false,stick=null,sx=0,sy=0,queue=0
- let drag=null,active=false,locked=false,duck=false
+ let drag=null,active=false,locked=false,duck=false,burst=false
  const touch=matchMedia('(pointer:coarse)').matches
  document.body.classList.toggle('touch',touch)
  function release(){
-  keys.clear();focus=toggle=duck=false;stick=drag=null;sx=sy=queue=0
+  keys.clear();focus=toggle=duck=burst=false;stick=drag=null;sx=sy=queue=0
   $('stick').firstElementChild.style.transform='';$('focus').classList.remove('held');$('duck').classList.remove('held')
  }
  // One pending press at most. A held button never refreshes the buffer.
@@ -28,7 +28,10 @@ export function controls(canvas,player,settings,actions){
    if(active)actions.pause()
   }
  })
- const keylist=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyQ','KeyE','KeyF','KeyM','KeyP','KeyC','ShiftLeft','ShiftRight','KeyH','Escape']
+ const keylist=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyQ','KeyE','KeyR','KeyF','KeyM','KeyP','KeyC','ShiftLeft','ShiftRight','KeyH','Escape']
+ const requestBurst=()=>{if(active)burst=true}
+ $('sakura').onpointerdown=requestBurst
+ $('sakura').onclick=e=>{if(e.detail===0)requestBurst()}
  window.addEventListener('keydown',e=>{
    const k=e.code
    if(e.metaKey||e.altKey||e.ctrlKey)return
@@ -50,6 +53,7 @@ export function controls(canvas,player,settings,actions){
    if(k==='KeyP'||k==='Escape')actions.pause()
    if(k==='KeyQ')setFocus()
    if(k==='KeyE')requestSlice()
+   if(k==='KeyR')requestBurst()
    if(k==='KeyF')actions.lamp()
    if(k==='KeyM')actions.mute()
    if(k==='KeyH')actions.hide()
@@ -120,6 +124,7 @@ export function controls(canvas,player,settings,actions){
   input.y=clamp(key('KeyW')-key('KeyS')+sy,-1,1)
   input.crouch=keys.has('KeyC')||duck
   input.focus=focus||toggle
+  input.burst=burst;burst=false
   input.run=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(sx,sy)>.91
   input.slash=queue>0
   queue=Math.max(0,queue-dt)

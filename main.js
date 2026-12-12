@@ -6,6 +6,7 @@ import {Motor,clamp} from './motor.js'
 import {Sound} from './audio.js'
 import {swordRig} from './field.js'
 import {mission} from './combat.js'
+import {burstPose,impactAt} from './sakura.js'
 import {controls} from './input.js'
 import {menus,config,saveBest} from './menu.js'
 const $=id=>document.getElementById(id)
@@ -13,11 +14,27 @@ const canvas=$('game')
 const {sin,cos,exp,max,min,atan2,abs,PI}=Math
 const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v}
 const cells=Array.from($('cells').children)
+const flower=$('sakura'),petals=[...flower.querySelectorAll('.petals use')]
+function chargeMeter(st){
+ flower.hidden=st.free
+ if(st.free)return
+ const ready=st.charge===100
+ const label=ready?tr('Готово','Ready'):st.charge+'%'
+ const name=tr('Удар сакуры','Sakura Burst')+' · '+label
+ if(flower.getAttribute('aria-label')===name)return
+ flower.setAttribute('aria-label',name)
+ flower.classList.toggle('ready',ready)
+ flower.setAttribute('aria-disabled',String(!ready))
+ $('chargeTrack').setAttribute('stroke-dashoffset',100-st.charge)
+ petals.forEach((el,i)=>el.classList.toggle('lit',st.charge>=20*(i+1)))
+ set('chargeLabel',label)
+}
 function status(player,st,control,elapsed,hidden){
  $('hud').hidden=hidden
  $('damage').style.opacity=st.hurt*.94
  if(hidden)return
  const {free,nearest,kills,shield,score,combo}=st
+ chargeMeter(st)
  const dist=Math.floor(player.distance)+tr(' м',' m')
  set('obj',free?tr('Прогулка','Free roam'):score.toLocaleString(document.documentElement.lang)+' '+tr('очк.','pts'))
  set('howfar',dist+(free?'':'   /   '+tr('Разрезано ','Sliced ')+kills))
@@ -35,12 +52,22 @@ function status(player,st,control,elapsed,hidden){
  $('confirm').style.opacity=String(clamp(st.flash*8))
  $('lamp').classList.toggle('lit',!!player.light)
  $('lamp').setAttribute('aria-pressed',String(!!player.light))
- const perfect=st.precise>0
- const message=recovering?tr('Промах','Miss'):perfect?tr('Точно!  ×3','Perfect!  ×3'):player.aim>.63?tr('Замедление','Slow motion'):''
+ const burst=st.burstAge>=0&&st.burstAge<1.1
+ const released=st.burstAge>=impactAt
+ center.hidden=burst&&!released
+ $('info').classList.toggle('bloom',burst)
+ let message=recovering?tr('Промах','Miss'):st.precise>0?tr('Точно!  ×3','Perfect!  ×3'):player.aim>.63?tr('Замедление','Slow motion'):''
+ if(burst)message=released?
+  tr('Разрезано '+st.burstCount,st.burstCount+' sliced')+'  ·  +'+st.burstPoints.toLocaleString(document.documentElement.lang):
+  tr('Удар сакуры','Sakura Burst')
  $('info').style.opacity=message?'1':'0'
  if(message)set('info',message)
  let hint=''
- if(elapsed<7.5&&kills===0){
+ if(st.emptyCue>0)hint=tr('Дождись фруктов','Wait for fruit')
+ else if(st.readyCue>0)hint=control.touch?
+   tr('Удар сакуры готов  ·  Нажми на цветок','Sakura Burst ready  ·  Tap the flower'):
+   tr('Удар сакуры готов  ·  Нажми R','Sakura Burst ready  ·  Press R')
+ else if(elapsed<7.5&&kills===0){
   if(free)hint=control.touch?tr('Слева движение  ·  Справа обзор','Left to move  ·  Right to look'):
     tr('WASD  Идти   ·   Shift  Бег   ·   F  Фонарь   ·   H  Интерфейс','WASD  Move   ·   Shift  Run   ·   F  Light   ·   H  HUD')
   else hint=control.touch?tr('Слева движение  ·  Нажми на меч, когда кольцо станет золотым','Move on the left  ·  Tap the sword when the ring turns gold'):
@@ -113,21 +140,25 @@ async function launch(){
  function tick(dt){
   const home=mode==='menu',playing=mode==='play'
   const movement=config.motion?1:0
-  if(home||playing)t+=dt
   const buttons=playing?control.read(dt):null
+  if(playing&&buttons.burst&&ai.burst(player))control.swung()
+  const realDt=dt
+  if(playing)dt=ai.worldDelta(realDt)
+  if(home||playing)t+=dt
   if(playing){
    if(!ai.stats.dead){
-    elapsed+=dt
+    elapsed+=realDt
     // Substeps keep road contacts and jumps stable when the renderer is busy.
     for(let left=dt;left>1e-6;left-=1/100)player.update(min(.01,left),buttons,movement,elapsed)
    }
   }
   player.pose(t,movement,home)
-  ai.update(dt,t,player,home)
+  if(home||playing)ai.update(dt,t,player,home)
   if(playing)audio.update(player,ai.stats)
+  api.sakura.update(ai.stats.burstAge,config)
   if(!home){
    if(playing&&buttons.slash&&ai.swing(player))control.swung()
-   pose(player,t,movement,ai.stats.phase)
+   pose(player,t,movement,burstPose(ai.stats))
   }
   api.draw(t,player,weather(),home)
   if(playing){

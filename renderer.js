@@ -2,6 +2,7 @@ import * as T from 'three'
 import {maps,build,uniforms,point,lamps,forward} from './world.js'
 import {rain,volumeFS,downFS,finish} from './weather.js'
 import {cast} from './shadows.js'
+import {sakuraEffect} from './sakura.js'
 
 import {screenVS} from './shaders.js'
 
@@ -21,6 +22,8 @@ export async function makeView(canvas){
  const cube=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const eye=new T.CubeCamera(.075,175,cube)
  const G=uniforms({season:new T.Vector2(),lampGain:new T.Vector2(1,1),s0Tex:null,s1Tex:null,s2Tex:null,s0Proj:null,s1Proj:null,s2Proj:null,time:0,viewEye:camera.position,drive:vec(),pixel:0,streak:.018,inv:new T.Matrix4(),px:new T.Vector2(),jitter:0,lightScreen0:vec(),lightScreen1:vec(),depth:frame.depthTexture,beam:0,quality:.7,storm:1,noiseMap:null,lampA:lamps[0],lampB:lamps[1],car:vec(),front:forward(1),reflection:new T.Matrix4(),pool:pool.texture,panorama:cube.texture,frame:frame.texture,emberA:new T.Vector4(0,0,0,0),emberB:new T.Vector4(0,0,0,0),source:new T.Vector4(0,0,0,0),echo:new T.Vector4(0,0,0,0),trace:new T.Vector4(0,0,0,0)})
+ Object.assign(G,uniforms({sakura:new T.Vector4(-2,0,0,0),cuts:Array.from({length:5},()=>new T.Vector4())}))
+ const sakura=sakuraEffect(scene,camera,G)
  const quad=new T.PlaneGeometry(2,2)
  const screen=(source,vars={})=>new T.Mesh(quad,new T.ShaderMaterial({uniforms:{...G,...uniforms(vars)},depthWrite:false,depthTest:false,vertexShader:screenVS,fragmentShader:source}))
  const vol=rt(false),chain=Array.from({length:6},()=>rt(false))
@@ -105,5 +108,5 @@ export async function makeView(canvas){
   paint(grade,flat,null)
  }
  window.addEventListener('resize',()=>fit())
- return {camera,G,world,scene,handScene,draw,fit}
+ return {camera,G,world,scene,handScene,draw,fit,sakura}
 }

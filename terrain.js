@@ -5,13 +5,13 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // so their feet follow the same centre line as the kerbs and the player.
 export function landmarks(w,index){
  const {add,point,rod,wire,bar,put,piles,solid}=w
- const red=solid([.89,.055,.019],.23,.79,'',null,.105)
+ const red=solid([.50,.065,.021],.265,.61,'TIMBER','bark',.048)
  const dark=solid([.037,.028,.024],.18,1.24)
- const gold=solid([.94,.49,.085],.21,1.2,'',null,.24)
+ const gold=solid([.67,.36,.094],.26,1.1,'METAL',null,.095)
  const cord=solid([.47,.25,.088],.38,.14)
  const paper=solid([.88,.81,.62],.5,.15,'',null,.16)
- const light=solid([1,.22,.038],.26,.14,'',null,3.2)
- const ember=solid([1,.035,.01],.17,.24,'',null,1.2)
+ const light=solid([1,.32,.077],.26,.14,'PAPER',null,2.16)
+ const ember=solid([1,.085,.027],.17,.24,'PAPER',null,1.11)
  const moss=solid([.23,.29,.18],.32,.48,'','rock')
  const bamboo=solid([.19,.34,.114],.2,.91)
  const line=(s,u,v,from,to,r,m)=>rod(point(s,u,from),point(s,v,to),r,m)

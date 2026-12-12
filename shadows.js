@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {solidVS,plantVS} from './shaders.js'
+import {plantVS} from './shaders.js'
 
 // Share the vertex deformation and the foliage cutouts with the colour pass.
 const depth=`
@@ -14,7 +14,7 @@ void main(){
  gl_FragColor=vec4(1.);
 }`
 export function cast(scene,draw,globals,offline){
- let models=new T.Scene(),cache=new Map()
+ const models=new T.Scene(),cache=new Map(),terrain=[],scenery=[]
  scene.updateMatrixWorld(true)
  scene.traverse(mesh=>{
   if(!mesh.isMesh||mesh.renderOrder>=10)return
@@ -30,6 +30,7 @@ export function cast(scene,draw,globals,offline){
   }
   const clone=new T.Mesh(mesh.geometry,cache.get(key))
   clone.matrixAutoUpdate=false;clone.matrix.copy(mesh.matrixWorld);models.add(clone)
+  terrain.push([mesh,clone])
  })
  function create(name,res,fov,ratio=1){
   let t=new T.WebGLRenderTarget(res,Math.round(res/ratio))
@@ -49,6 +50,34 @@ export function cast(scene,draw,globals,offline){
  const b=create('s1',offline?2048:1024,147)
  let head=create('s2',768,61,1)
  const pass=()=>head(globals.car.value,globals.front.value)
+ // Share the streamed vertex buffers. Only the large, static structures
+ // cast shadows. Rebuild the two lamp maps when visibility changes.
+ pass.sync=(group,quality)=>{
+  if(group&&!scenery.length){
+   const depthOnly=new T.MeshDepthMaterial({colorWrite:false,side:T.DoubleSide,
+    polygonOffset:true,polygonOffsetFactor:1.5,polygonOffsetUnits:2})
+   for(const mesh of group.children){
+    if(!mesh.castShadow)continue
+    const clone=new T.Mesh(mesh.geometry,depthOnly)
+    clone.matrixAutoUpdate=false;clone.visible=false
+    models.add(clone);scenery.push([mesh,clone])
+   }
+  }
+  let dirty=false
+  for(const [m,c] of terrain){
+   if(c.visible!==m.visible){c.visible=m.visible;dirty=true}
+  }
+  for(const [m,c] of scenery){
+   const visible=group.visible&&m.visible&&quality>.2
+   if(c.visible!==visible){c.visible=visible;dirty=true}
+   if(!visible)continue
+   m.updateWorldMatrix(true,false)
+   if(!m.matrixWorld.equals(c.matrix)){
+    c.matrix.copy(m.matrixWorld);c.matrixWorldNeedsUpdate=true;dirty=true
+   }
+  }
+  return dirty
+ }
  pass.relight=()=>{a(globals.lampA.value,lower);b(globals.lampB.value,lower)}
  pass.relight()
  return pass

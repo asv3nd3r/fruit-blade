@@ -1,3 +1,4 @@
+import {profile} from './graphics.js'
 import * as T from 'three'
 import {maps,build,uniforms,point,lamps,forward} from './world.js'
 import {rain,volumeFS,downFS,finish} from './weather.js'
@@ -22,29 +23,33 @@ export async function makeView(canvas){
  const cube=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const eye=new T.CubeCamera(.075,175,cube)
  const G=uniforms({season:new T.Vector2(),climate:new T.Vector2(),lampGain:new T.Vector2(1,1),s0Tex:null,s1Tex:null,s2Tex:null,s0Proj:null,s1Proj:null,s2Proj:null,time:0,viewEye:camera.position,drive:vec(),pixel:0,streak:.018,inv:new T.Matrix4(),px:new T.Vector2(),jitter:0,lightScreen0:vec(),lightScreen1:vec(),depth:frame.depthTexture,beam:0,quality:.7,storm:1,noiseMap:null,lampA:lamps[0],lampB:lamps[1],car:vec(),front:forward(1),reflection:new T.Matrix4(),pool:pool.texture,panorama:cube.texture,frame:frame.texture,emberA:new T.Vector4(0,0,0,0),emberB:new T.Vector4(0,0,0,0),source:new T.Vector4(0,0,0,0),echo:new T.Vector4(0,0,0,0),trace:new T.Vector4(0,0,0,0)})
- Object.assign(G,uniforms({sakura:new T.Vector4(-2,0,0,0),cuts:Array.from({length:5},()=>new T.Vector4())}))
+ Object.assign(G,uniforms({coverIn:new T.Vector4(),coverOut:new T.Vector4(),warmPool:new T.Vector4(),shopPool:new T.Vector4(),sakura:new T.Vector4(-2,0,0,0),cuts:Array.from({length:5},()=>new T.Vector4())}))
  const sakura=sakuraEffect(scene,camera,G)
  const quad=new T.PlaneGeometry(2,2)
  const screen=(source,vars={})=>new T.Mesh(quad,new T.ShaderMaterial({uniforms:{...G,...uniforms(vars)},depthWrite:false,depthTest:false,vertexShader:screenVS,fragmentShader:source}))
  const vol=rt(false),chain=Array.from({length:6},()=>rt(false))
- const volume=screen('#define VOLUMETRIC_STEPS 12\n'+volumeFS)
+ const fogPasses=[6,9,12].map(n=>screen('#define VOLUMETRIC_STEPS '+n+'\n'+volumeFS))
+ let volume
  const levels=chain.map((t,i)=>screen(downFS,{src:i===0?frame.texture:chain[i-1].texture,first:+(i===0),stepUV:new T.Vector2()}))
  const grade=screen(finish,{epilogue:0,vol:vol.texture,bloom1:chain[1].texture,bloom2:chain[2].texture,bloom3:chain[3].texture,bloom4:chain[5].texture})
  const flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
- let pixels=1690000
- function fit(limit=pixels){
-  pixels=limit
+ let settings=profile(false,0)
+ function fit(plan=settings){
+  settings=plan
+  const limit=plan.budget
   const k=min(devicePixelRatio,Math.sqrt(limit/(innerWidth*innerHeight)))
   const w=max(64,2*Math.round(k*innerWidth*.5)),h=max(64,2*Math.round(k*innerHeight*.5))
   renderer.setSize(w,h,false)
   camera.aspect=w/h;camera.updateProjectionMatrix()
   G.pixel.value=1.23/h;G.px.value.set(1/w,1/h)
-  const lite=pixels<930000
-  frame.samples=lite?0:4
-  G.quality.value=lite?.06:.85
-  vol.setSize(floor(w*(lite?.36:.5)),floor(h*(lite?.36:.5)))
+  const samples=min(renderer.capabilities.maxSamples,plan.samples)
+  // setSize alone does not invalidate MSAA when the CSS size is unchanged.
+  if(frame.samples!==samples){frame.dispose();frame.samples=samples}
+  G.quality.value=plan.quality
+  volume=fogPasses[plan.quality<.1?0:plan.quality<.5?1:2]
+  vol.setSize(floor(w*plan.fog),floor(h*plan.fog))
   chain.forEach((target,i)=>{let k=2**(i+1);target.setSize(max(1,floor(w/k)),max(1,floor(h/k)));levels[i].material.uniforms.stepUV.value.set(k*.41/w,k*.41/h)})
-  frame.setSize(w,h);pool.setSize(floor(w*(lite?.32:.46)),floor(h*(lite?.32:.46)))
+  frame.setSize(w,h);pool.setSize(floor(w*plan.reflection),floor(h*plan.reflection))
  }
  function paint(object,cam,target){
   renderer.setRenderTarget(target);renderer.clear();renderer.render(object,cam)
@@ -93,19 +98,21 @@ export async function makeView(canvas){
   G.car.value.y-=.14
   G.drive.value.copy(player.vel)
   G.inv.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
-  if(world.update(player.s))shadowPass.relight()
+  const moved=world.update(player.s)
+  const occlusion=shadowPass.sync(world.scenery,G.quality.value)
+  if(moved||occlusion)shadowPass.relight()
   lamps.forEach((p,i)=>{
     const q=G['lightScreen'+i].value,d=-q.copy(p).applyMatrix4(camera.matrixWorldInverse).z
     q.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5);q.z=d
   })
 
-  if(G.beam.value>0&&(lastPos.distanceToSquared(G.car.value)>.004||lastDir.dot(player.dir)<.9997)){
+  if(G.beam.value>0&&(moved||occlusion||lastPos.distanceToSquared(G.car.value)>.004||lastDir.dot(player.dir)<.9997)){
     shadowPass();lastPos.copy(G.car.value);lastDir.copy(player.dir)
   }
-  rainMeshes.follow(player.s,G.climate.value.x)
+  rainMeshes.follow(player.s,G.climate.value.x,settings.drops)
   for(const r of rainMeshes)r.visible=false
   reflect()
-  for(const r of rainMeshes)r.visible=!world.sheltered
+  for(const r of rainMeshes)r.visible=true
   renderer.setRenderTarget(frame);renderer.clear()
   if(!menu)renderer.render(handScene,camera)
   renderer.render(scene,camera)

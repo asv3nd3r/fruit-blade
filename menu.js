@@ -189,7 +189,9 @@ export function menus(control,audio,actions,path){
  function label(){
   for(const k of ['motion','lightning','follow'])set(k,yes(config[k]))
   soundLabel()
-  set('quality',[tr('Авто','Auto'),tr('Высокая','High'),tr('Экономная','Low')][config.quality])
+  const labels=control.touch?[tr('Авто · моб.','Mobile auto'),tr('Детали','Detail'),tr('Экономия','Battery')]:
+   [tr('Авто · ПК','Desktop auto'),tr('Кино','Cinematic'),tr('Скорость','Performance')]
+  set('quality',labels[config.quality])
   $('angle').textContent=config.fov+'°'
   $('sensitivity').value=config.sense;$('fov').value=config.fov
  }

@@ -24,6 +24,7 @@ export class Sound{
   this.buffers=new Map()
   this.previous={}
   this.voices=new Set()
+  this.enclosure=0
   this.free=false
   this.screen='menu'
   this.reset()
@@ -42,6 +43,7 @@ export class Sound{
   this.landmark=0;this.lastHealth=5;this.nextPulse=0;this.lastHover=-1
   this.announced=0;this.nextTrackAt=0;this.snowy=false
   if(this.ctx){
+   this.room(0)
    this.low.frequency.cancelScheduledValues(this.ctx.currentTime)
    this.low.frequency.value=19000
    this.duck.gain.cancelScheduledValues(this.ctx.currentTime)
@@ -87,6 +89,24 @@ export class Sound{
   this.low.type='lowpass';this.low.Q.value=-2;this.low.frequency.value=19000
   this.low.connect(this.out)
   this.world=gain(c,this.low)
+  // Leave the music bus dry. The two outdoor beds lose treble through
+  // concrete while footsteps and cues return from either side of the bore.
+  this.outside=c.createBiquadFilter()
+  this.outside.type='lowpass';this.outside.frequency.value=19000;this.outside.Q.value=-3
+  this.exterior=gain(c,this.outside)
+  this.outside.connect(this.world)
+  this.reflections=gain(c,this.out,0)
+  const send=c.createBiquadFilter()
+  send.type='highpass';send.frequency.value=219
+  this.fx.connect(send);this.world.connect(send)
+  for(const [pan,delay,amount] of [[-.63,.039,.29],[.65,.074,.32]]){
+   const echo=c.createDelay(.12),filter=c.createBiquadFilter(),ear=c.createStereoPanner()
+   echo.delayTime.value=delay
+   filter.type='lowpass';filter.frequency.value=2750;filter.Q.value=-3
+   ear.pan.value=pan
+   send.connect(echo).connect(filter).connect(ear).connect(this.reflections)
+   filter.connect(gain(c,echo,amount))
+  }
   this.duck=gain(c,this.low)
   this.underscoring=gain(c,this.duck)
   this.music=gain(c,this.underscoring)
@@ -174,7 +194,7 @@ export class Sound{
   this[name]=true
   this.load(name).then(b=>{
    if(!b){this[name]=false;return}
-   const c=this.ctx,src=c.createBufferSource(),v=gain(c,this.world,0)
+   const c=this.ctx,src=c.createBufferSource(),v=gain(c,this.exterior,0)
    src.buffer=b;src.loop=true;src.connect(v);src.start()
    if(name==='rain')this.rainLevel=v.gain
    smooth(c,v.gain,volume,.25)
@@ -281,7 +301,7 @@ export class Sound{
    case 'crown':play('crown',.48,0,1.27);break
    case 'heads':play('serpent',.69,-index*.67,1.43);break
    case 'seeds':play('leaves-a',.47,0,1.27);play('dash',.42,0,.78,.05);break
-   case 'train':play('steam',.78,-.76,1,0,this.world,3.1);break
+   case 'train':play('steam',.78,index%2?-.76:.76,1,0,this.world,2.77);break
    case 'rockfall':play('stonefall',.74,-.51,.96,0,this.world);break
    case 'temple':play('gate',.48,0,.8,0,this.world);break
    case 'tunnel':play('eclipse',.43,0,.64,0,this.world);break
@@ -319,9 +339,18 @@ export class Sound{
    case 'water':play('land',.32,0,.57);break
   }
  }
+ room(value){
+  if(value===this.enclosure)return
+  this.enclosure=value
+  const c=this.ctx
+  smooth(c,this.outside.frequency,19000*Math.pow(.043,value),.095)
+  smooth(c,this.exterior.gain,1-.64*value,.13)
+  smooth(c,this.reflections.gain,value*.27,.107)
+ }
  update(player,stats){
   if(!this.ctx)return
   const c=this.ctx,t=c.currentTime
+  this.room(player.world?.reverb||0)
   if(stats.dead){
    if(this.lastHealth>0){
     this.lastHealth=0

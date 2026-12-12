@@ -47,7 +47,7 @@ export function build(scene,tex,G){
  update(1)
  const eye=at(A-.945,2.648,2.39).addScaledVector(across(A),-.186).addScaledVector(along(A),-.245)
  first.mirror.userData.eye=eye
- return {...first,roads,litter,update,wallX,wallH,pieces}
+ return {...first,tex,roads,litter,update,wallX,wallH,pieces}
 }
 export const uniforms=(obj)=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,{value:v}]))
 export async function maps(){
@@ -166,6 +166,7 @@ function section(scene,tex,G,index,meshes){
   }
  }
 
+ const catenary=solid([.018,.017,.015],.32,.35)
  let poles=[-10,A]
  for(let i=1;i<poles.length;i++){
   let s=poles[i],h=6.81,u=2.91
@@ -189,7 +190,7 @@ function section(scene,tex,G,index,meshes){
     const a=point(start,u+offset,prev+n),b=p(h+n,offset)
     let v=[]
     for(let t=0;t<=1;t+=.125){v.push(a.clone().lerp(b,t).addScaledVector(up,-dip*4*t*(1-t)))}
-    wire(v,rad,black,28,5)
+    wire(v,rad,catenary,28,5)
    }
   }
   if(s===A){
@@ -231,7 +232,8 @@ function section(scene,tex,G,index,meshes){
   mirror=add(lens,material(shader.solidVS,shader.mirrorFS,{center}));mirror.userData.eye=center.clone().addScaledVector(axis,.31)
  }
  for(let [m,parts] of piles){
-  let geo=mergeGeometries(parts,false);add(geo,m)
+  let geo=mergeGeometries(parts,false),mesh=add(geo,m)
+  if(m===catenary)mesh.userData.span=true
  }
  piles.clear()
  return {road,mirror,add,material,solid,grid,wallH:height,wallX,rod,wire,put,piles,bar,point,meshes}

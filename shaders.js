@@ -3,6 +3,20 @@ export const common=`
 uniform float time,storm,beam,quality;
 uniform vec2 season, climate, lampGain;
 uniform vec4 source, echo, trace, emberA, emberB;
+uniform vec4 coverIn,coverOut,warmPool,shopPool;
+float roofDistance(vec3 p){
+ if(coverIn.w<=0.||p.y>coverIn.w)return -20.;
+ vec3 r=vec3(p.xz,1.);
+ return min(dot(r,coverIn.xyz),dot(r,coverOut.xyz));
+}
+float shelter(vec3 p){
+ return smoothstep(-.055,.15,roofDistance(p));
+}
+vec3 lanternSpill(vec3 p){
+ vec3 a=warmPool.xyz-p,b=shopPool.xyz-p;
+ return vec3(1.,.405,.128)*(warmPool.w/(.96+dot(a,a)))+
+ (shopPool.w<0.?vec3(1.,.405,.128):vec3(.72,.75,.86))*(abs(shopPool.w)/(.62+dot(b,b)));
+}
 vec3 cold=vec3(.062,.72,1.);
 vec3 flare(vec3 p){
  vec3 s=p-source.xyz,e=p-echo.xyz,f=p-trace.xyz;
@@ -48,6 +62,7 @@ float visibility(highp sampler2DShadow tex,mat4 xform,vec3 p,vec3 lightPos,float
  vec4 cp=xform*vec4(p+normalize(lightPos-p)*delta,1.);
  vec3 uv=cp.xyz/cp.w*.5+.5;
  if(cp.w<=0.||uv.z>1.||max(abs(uv.x-.5),abs(uv.y-.5))>.498)return 1.;
+ if(quality<.1)return texture(tex,uv);
  float r=mix(.0013,.00072,quality);
  vec2 k=vec2(.78,.35)*r,j=vec2(-k.y,k.x);
  return .25*(texture(tex,uv+vec3(k,0))+texture(tex,uv-vec3(k,0))+texture(tex,uv+vec3(j,0))+texture(tex,uv-vec3(j,0)));
@@ -77,6 +92,16 @@ vec3 light(vec3 p,vec3 N,vec3 V, vec3 base,float a,float spec,float occl){
  vec3 L=normalize(car-p);
  col+=halogen*heads(p)*carShadow(p)*39.*(base*sat(dot(N,L))+spec*ggx(N,V,L,a,.04));
  col+=flare(p)*(.074+base*.79);
+ if(warmPool.w>0.||shopPool.w!=0.){
+  for(int i=0;i<2;i++){
+   vec4 bulb=i==0?warmPool:shopPool;
+   vec3 ray=bulb.xyz-p;
+   float dist2=dot(ray,ray);
+   vec3 localDir=ray*inversesqrt(max(.0001,dist2));
+   vec3 fill=(i==0||bulb.w<0.?vec3(1.,.405,.128):vec3(.72,.75,.86))*abs(bulb.w)/(.83+dist2);
+   col+=fill*((.009+base)*(.21+.75*sat(dot(N,localDir)))+min(.15,spec*ggx(N,V,localDir,a,.04)));
+  }
+ }
  vec3 R=reflect(-V,N);
  col+=fres(.032,dot(N,V))*spec*zenith*occl*storm*(.014+pow(smoothstep(.27,.91,R.y),4.)*.86);
  return col;
@@ -158,7 +183,19 @@ void main(){
  occ*=.42+.58*smoothstep(.1,1.1,P.y);
  n=normalize(n+.09*(texture2D(noiseMap,u*.24).rgb-.5)+.04*(texture2D(noiseMap,u*2.).rgb-.5));
  #endif
+ #ifdef TIMBER
+ float split=fb(U*vec2(43.,3.)+h);
+ float peel=smoothstep(.42,.74,.52*split+.32*h+.16*fb(P.xy));
+ base=mix(dye*(.31+1.12*h),tex*tex*vec3(.53,.36,.21),peel);
+ occ=.5+.47*smoothstep(.16,.7,h);
+ sp*=.84-.49*peel;
+ #endif
  vec3 color=light(P,n,v,base,a,sp,occ);
+ #ifdef PAPER
+ float rice=.66+.23*n2(U*142.)+.14*n2(U*24.);
+ rice*=.81+.19*cos(29.*U.y);
+ color+=(rice-1.)*glow*dye;
+ #endif
  #ifdef METAL
  color+=rim*sp*vec3(.036,.071,.123)*(.29+.71*streak);
  #endif
@@ -222,10 +259,25 @@ void main(){
  water*=1.-muck;
  float spec=mix(.21,1.,water)*(1.-muck*.9);
  float mm=1.-smoothstep(3.,14.,dist);
- vec3 rings=impact(q*2.05,time*1.63)+impact(q*2.77+37.,time*2.11)+impact(q.yx*3.22-27.,time*1.84).yxz;
- rings+=impact(q*4.1-43.,time*2.46)*.85;
+ vec3 rings=impact(q*2.05,time*1.63)+impact(q*2.77+37.,time*2.11);
+ if(quality>.1)rings+=impact(q.yx*3.22-27.,time*1.84).yxz+impact(q*4.1-43.,time*2.46)*.85;
+ float roof=smoothstep(-.36,.94,roofDistance(P));
+ rings*=1.-roof;
+ if(coverIn.w>6.&&roof>0.){
+  // Four leaking seams per 24 m. Phase matches the fall time in shelter.js.
+  float z=mod(U.y,24.),j=floor(z/6.);
+  float u=j==0.?-1.11:j==1.?1.60:j==2.?-1.85:.74;
+  float age=mod(time+j*.719,1.53)-sqrt((4.86-.19*u*u)/4.905);
+  vec2 r=vec2(U.x-u,z-(3.+6.*j));
+  float d=length(r),b=d-age*.58;
+  if(age>0.&&b<.027&&b>-.178){
+   float h=(1.-smoothstep(.16,.51,age))*(1.-smoothstep(.005,.15,abs(b)));
+   rings.xy+=r/(.001+d)*cos(b*108.)*h*.55;
+   rings.z+=.063*h;
+  }
+ }
  vec2 wave=vec2(fb(q*13.+vec2(-time*.88,time*.7)),fb(q*17.-time))-.5;
- vec2 dx=(gran+.39*detail)*mix(.36,.118,water)+.12*wave+.29*rings.xy*mm*(.29+.71*water);
+ vec2 dx=(gran+.39*detail)*mix(.36,.118,water)+(.12-.095*roof)*wave+.29*rings.xy*mm*(.29+.71*water);
  vec3 n=normalize(vec3(dx.x,1.,dx.y));
  vec3 L=normalize(car-P);
  float shadow=carShadow(P)*mix(1.,.25,smoothstep(1.84,2.62,edge));
@@ -241,6 +293,23 @@ void main(){
  col+=min(ref,vec3(1.35,.64,.31))*f*spec*1.87;
  float a=.021+.14*(1.-water)+.0019*dist;
  col+=strip(lampA,n,v,a,base,spec)+strip(lampB,n,v,a,base,spec);
+ vec3 spill=lanternSpill(P);
+ col+=spill*(base+.033+spec*f*.49);
+ float transition=smoothstep(-1.6,1.28,roofDistance(P));
+ if(coverIn.w>6.&&transition>0.){
+  // Grazing, wet service-light reflections. The 14 m lamp already has a
+  // shadow map from the corresponding outdoor strip.
+  float z=mod(U.y+2.,24.)-2.;
+  if(z<0.&&dot(vec3(P.xz,1.),coverOut.xyz)<2.1)z+=24.;
+  float broken=1.-.58*smoothstep(.775,.91,n2(vec2(floor(time*12.5),14.)));
+  for(int i=0;i<6;i++){
+   if(i==3)continue;
+   float gain=(i==1||i==4)?broken:1.;
+   vec3 off=vec3((mod(float(i),2.)-.5)*3.12-U.x,3.93,z-2.-float(i)*4.);
+   float lightPool=transition*gain/(.66+dot(off,off));
+   col+=vec3(1.,.397,.115)*lightPool*(base*3.8+.068);
+  }
+ }
  float spray=rings.z*mm;
  col+=spray*(zenith+heads(P)*halogen*11.+sodium*6./(1.+sq(length(P-lampA))));
  col+=flare(P)*(.107+spec*.12);
@@ -291,6 +360,7 @@ varying vec3 P,tint;
 varying vec2 U;
 void main(){
  vec4 tex=texture2D(leaf,U);
+ if(coverIn.w==5.28&&P.y>2.57&&P.y<9.8&&roofDistance(P-vec3(0.,P.y,0.))>-.27)discard;
  if(tex.a<.38)discard;
  vec3 v=normalize(cameraPosition-P);
  vec3 c=tex.rgb*tex.rgb*tint;
@@ -317,6 +387,7 @@ void main(){
  float a=(season.x+season.y+climate.x)*exposed;
  radiance=radiance*(1.-.75*a)+exposed*pigment*(.023+sil*sil*.38+dot(radiance,vec3(.94,1.4,.91)))*tint.y;
  #endif
+ radiance+=lanternSpill(P)*(.036+.41*tex.rgb);
  gl_FragColor=vec4(mist(P,radiance),1.);
 }`
 export const mirrorFS=common+`

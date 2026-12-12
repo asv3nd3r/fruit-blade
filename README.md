@@ -1,4 +1,4 @@
-# Fruit Blade 3.0
+# Fruit Blade 4.0
 
 [**Play in your browser →**](https://asv3nd3r.github.io/fruit-blade/?lang=en) · [Controls](#controls) · [Guardians and gifts](#guardians-and-gifts) · [Sakura path](#sakura-path) · [Leaderboard](#leaderboard) · [Development](#development)
 
@@ -20,7 +20,19 @@ Choose **Start run**. Listen for rustling leaves, then tap once when the ring tu
 - **Watch the road.** Jump over logs, duck under branches and dodge rocks and floods. Jump over the middle of a log for a golden yuzu worth 20% Sakura charge.
 - **Follow your guide.** Cross to the fox’s side to regain one health point, then weave through three rings of light for 300 points each. The Moon hare follows the same path.
 
-For a quieter trip through rain, cherry blossoms, autumn leaves and snow, choose **Free roam**. Look up for the night train, then watch for a shuttered village and floating festival lanterns. Beyond the rockfall, the road winds through a tunnel and under a mountain temple gate.
+## A rainy walk through Route 217
+
+Choose **Free roam** to explore the same road at your own pace. Version 4.0 rebuilds the scenery around the six encounters. Watch for these landmarks on the first lap.
+
+| Distance | Along the road |
+| --- | --- |
+| 45–70 m | Look up as the cream and teal train crosses the steel viaduct. You can see passengers in the lit windows. The ghost train returns in Nightmare. |
+| 260–280 m | Turn right at the tea shop. Rain runs down the glass of the red vending machine beside the bicycle. |
+| 600–680 m | Paper lanterns rise above the trees. Farther up the road, loose stones tumble down the bank. |
+| 888–912 m | Inside Ugetsu Tunnel, listen for the change in your footsteps. Watch where water leaks through the joints in the concrete. |
+| 1,227 m | Look up under the tiled gate for a bronze bell and a braided straw rope. |
+
+**Settings → Graphics** starts on Auto. It can lower the rendering resolution and reduce rain, reflections, shadows and fog during a run. Choose **Cinematic** or **Performance** on desktop, and **Detail** or **Battery** on touch devices. These settings leave movement, timing and scoring unchanged.
 
 ## Controls
 
@@ -119,5 +131,5 @@ Created by [@asv3nd3r](https://github.com/asv3nd3r).
 
 - [Three.js](https://threejs.org/) r180 powers the renderer. Its [MIT license](licenses/three.txt) is included in the build.
 - ImageGen produced the panorama and foliage textures. The [original prompts](images.json) are included.
-- [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the original soundtrack, ambience and sound effects. Version 3.0 adds five themes and ten effects, bringing the total to 13 themes and 63 recorded cues. [Web Audio](audio.js) handles the transitions and mix. The rain comes from [rain.py](rain.py).
+- [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the original soundtrack, ambience and sound effects. The game includes 13 themes and 63 recorded cues. [Web Audio](audio.js) handles the transitions and mix. The rain comes from [rain.py](rain.py).
 - [Poly Haven](https://polyhaven.com/license) provided the CC0 textures for [asphalt](https://polyhaven.com/a/worn_asphalt), [stone](https://polyhaven.com/a/mossy_stone_wall), [rock](https://polyhaven.com/a/mossy_rock), [cedar bark](https://polyhaven.com/a/japanese_cedar_bark) and the [forest floor](https://polyhaven.com/a/leaves_forest_ground).

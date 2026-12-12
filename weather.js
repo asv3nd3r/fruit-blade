@@ -25,15 +25,15 @@ void main(){
  vec3 streakDir=(vel-drive)*streak;
  vec3 width=normalize(cross(streakDir,r));
  vec3 p=c+streakDir*U.y*.5+width*U.x*footprint*1.64;
- float fade=smoothstep(.43,1.88,d)*(1.-smoothstep(13.,16.9,d))*smoothstep(.0,.14,c.y);
+ float fade=(1.-shelter(c))*smoothstep(.43,1.88,d)*(1.-smoothstep(13.,16.9,d))*smoothstep(.0,.14,c.y);
  vec3 color=zenith*(.24+.57*seed.w)*storm;
  for(int i=0;i<2;i++){
   vec3 f=c-(i==0?lampA:lampB);
   float back=sat(dot(normalize(-f),normalize(r)));
   color+=sodium*lampMask(f)*(1.+3.5*sq(back))*7.2/(.27+dot(f,f));
  }
- color+=halogen*heads(c)*3.21+flare(c)*.58;
- rgb=(1.-.965*climate.x)*fade*color*(size/footprint)*(.105+.63*sq(seed.w))*pow(.016/streak,.94);
+ color+=lanternSpill(c)*.56+halogen*heads(c)*3.21+flare(c)*.58;
+ rgb=(quality<.1?1.58:quality<.5?1.23:1.)*(1.-.965*climate.x)*fade*color*(size/footprint)*(.105+.63*sq(seed.w))*pow(.016/streak,.94);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 const rainF=`
@@ -66,7 +66,7 @@ void main(){
   vec3 f=(i==0?lampA:lampB)-c;
   col+=sodium*24./dot(f,f);
  }
- rgb=(1.-.965*climate.x)*col*size/w*(1.-smoothstep(.001,.66,ph))*(1.-smoothstep(6.,14.,d))*.52;
+ rgb=(1.-shelter(c))*(1.-.965*climate.x)*col*size/w*(1.-smoothstep(.001,.66,ph))*(1.-smoothstep(6.,14.,d))*.52;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 export function rain(world,point,offline){
@@ -96,8 +96,10 @@ export function rain(world,point,offline){
  const spots=meshes[2].geometry.attributes.position
  const data=meshes[2].geometry.attributes.seed.array
  let old=NaN
- meshes.follow=(s,snow)=>{
-  petals.geometry.instanceCount=790+Math.floor(3310*snow)
+ meshes.follow=(s,snow,density=1)=>{
+  petals.geometry.instanceCount=Math.floor((790+3310*snow)*Math.sqrt(density))
+  meshes[1].geometry.instanceCount=Math.floor(meshes[1].geometry.attributes.seed.count*density)
+  meshes[2].geometry.instanceCount=Math.floor(spots.count*density)
   const m=Math.floor(s/6)*6
   if(m===old)return
   old=m
@@ -138,6 +140,7 @@ void main(){
   vec3 a=p-lampA,b=p-lampB;
   float f=lampMask(a)/(.105+dot(a,a))+lampMask(b)/(.105+dot(b,b));
   color+=strength*(sodium*f*.045/(1.+.29*min(dot(a,a),dot(b,b)))+halogen*(heads(p)*.008));
+  if(quality>.2)color+=lanternSpill(p)*strength*.0055;
   scatter+=strength*(.00021+.0018*exp(-sq(p.y-.42)*2.28)*smoothstep(3.,14.,t)*fog(p*.713));
  }
  gl_FragColor=vec4((color+scatter*zenith*storm)*dt,l);
@@ -296,7 +299,7 @@ void main(){
  p+=sz*(1.4*U.x*along+U.y*across+.47*U.x*U.x*cross(along,across));
  vec3 tint=vec3(1.5,.27,.027)*season.x+vec3(1.24,.57,.75)*season.y+vec3(1.25,1.45,1.7)*climate.x;
  vec3 c=tint*(.34+.38*sin(1.84*t)*sin(1.84*t)+9.*heads(p)+2.3/(.5+dot(lampB-p,lampB-p)));
- color=vec4(c,(season.x+season.y+climate.x)*smoothstep(.67,2.,d)*(1.-smoothstep(7.,11.,d))*smoothstep(.04,.78,p.y));
+ color=vec4(c,(1.-shelter(p))*(season.x+season.y+climate.x)*smoothstep(.67,2.,d)*(1.-smoothstep(7.,11.,d))*smoothstep(.04,.78,p.y));
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 const petalF=`

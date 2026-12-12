@@ -1,3 +1,4 @@
+import {profile} from './graphics.js'
 import {point,heading} from './world.js'
 
 import {landmarks} from './landmarks.js'
@@ -104,7 +105,7 @@ async function launch(){
  const api=await makeView(canvas),audio=new Sound(config)
  const path=progress()
  api.style=path.style
- const places=landmarks(api,name=>audio.event(name))
+ const places=landmarks(api,(name,lap)=>audio.event(name,lap))
  const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api)
  const models=makeFruits(api)
  api.player=player
@@ -113,7 +114,7 @@ async function launch(){
  const actors=guardians(api,models)
  const ai=mission(api,audio,models)
  let mode='menu',elapsed=0,t=0,frameStart=0,hidden=false,redraw=true
- let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,budget=0
+ let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,stepDown=0
  let lastFrame=0,dawnSeen=false
  const actions={
   offer(id){
@@ -130,8 +131,8 @@ async function launch(){
   mute(){audio.mute();menu.syncSound()},
   quality(){
     frames=0;dtSum=0
-    budget=[control.touch?995000:1790000,control.touch?1800000:3040000,794000][config.quality]
-    api.fit(budget);redraw=true
+    stepDown=0
+    api.fit(profile(control.touch,config.quality));redraw=true
   },
   refresh(){redraw=true},
   back(){if(!menu.back()&&mode==='pause')actions.start()},
@@ -207,13 +208,13 @@ async function launch(){
   player.pose(t,movement,home)
   const prior=ai.stats.boss?.phase
   if(home||playing)ai.update(dt,t,player,home)
+  places.update(player,t,ai.stats,home,config.motion)
   if(playing){
    const phase=ai.stats.boss?.phase
    if(phase!==prior&&['intro','strike','win','warn'].includes(phase))control.releaseDuck()
    path.update(ai.stats)
    audio.update(player,ai.stats)
   }
-  places.update(player,t,ai.stats,home,config.motion)
   api.sakura.update(ai.stats.burstAge,config,path.style.burst)
   actors.update(home?null:ai.stats.boss,player,t,home?null:ai.stats)
   if(ai.stats.cursed)api.curse.animate(t)
@@ -238,10 +239,10 @@ async function launch(){
    const dt=frameStart&&(mode==='play'||mode==='menu')?clamp((ms-frameStart)*.001,0,.093):0
    frameStart=ms;lastFrame=ms;redraw=false
    tick(dt)
-   if(dt>0&&mode==='play'&&!config.quality&&budget>900000){
+   if(dt>0&&mode==='play'&&!config.quality&&stepDown<2){
     frames++;dtSum+=dt
     if(frames>=76){
-     if(dtSum>2.31){budget=max(790000,budget*.59);api.fit(budget)}
+     if(dtSum>2.31)api.fit(profile(control.touch,0,++stepDown))
      dtSum=frames=0
     }
    }

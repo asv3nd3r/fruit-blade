@@ -1,3 +1,4 @@
+import './verify-scenery.mjs'
 import './verify-progress.mjs'
 import assert from 'node:assert/strict'
 import './verify-trail.mjs'

@@ -1,4 +1,4 @@
-import {profile} from './graphics.js'
+import {renderSize} from './graphics.js'
 import * as T from 'three'
 import {maps,build,uniforms,point,lamps,forward} from './world.js'
 import {rain,volumeFS,downFS,finish} from './weather.js'
@@ -10,7 +10,7 @@ import {screenVS} from './shaders.js'
 
 const {floor,max,min}=Math
 const vec=()=>new T.Vector3()
-export async function makeView(canvas,uploadImages){
+export async function makeView(canvas,uploadImages,initialPlan){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false})
  renderer.autoClear=false
  if(!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float'))throw Error('This renderer requires HDR color buffers in WebGL 2.')
@@ -18,7 +18,14 @@ export async function makeView(canvas,uploadImages){
  const scene=new T.Scene(),handScene=new T.Scene()
  const rt=(depth=true)=>new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,depthBuffer:depth})
  const frame=rt(),pool=rt()
- frame.samples=4
+ const gl=renderer.getContext()
+ const extent=min(renderer.capabilities.maxTextureSize,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
+ const [maxW,maxH]=gl.getParameter(gl.MAX_VIEWPORT_DIMS)
+ // HDR and depth must support the same sample count on this GPU.
+ const supported=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)||[]
+ const depthSamples=supported(gl.DEPTH_COMPONENT24)
+ const counts=[...supported(gl.RGBA16F)].filter(n=>depthSamples.includes(n)).sort((a,b)=>a-b)
+ const msaa=n=>n&&counts.length?(counts.find(x=>x>=n)??counts.at(-1)):0
  frame.depthTexture=new T.DepthTexture(2,2,T.UnsignedIntType)
  const cube=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const eye=new T.CubeCamera(.075,175,cube)
@@ -31,18 +38,16 @@ export async function makeView(canvas,uploadImages){
  const fogPasses=[6,9,12].map(n=>screen('#define VOLUMETRIC_STEPS '+n+'\n'+volumeFS))
  let volume
  const levels=chain.map((t,i)=>screen(downFS,{src:i===0?frame.texture:chain[i-1].texture,first:+(i===0),stepUV:new T.Vector2()}))
- const grade=screen(finish,{epilogue:0,vol:vol.texture,bloom1:chain[1].texture,bloom2:chain[2].texture,bloom3:chain[3].texture,bloom4:chain[5].texture})
+ const grade=screen(finish,{epilogue:0,filmGrain:0,vol:vol.texture,bloom1:chain[1].texture,bloom2:chain[2].texture,bloom3:chain[3].texture,bloom4:chain[5].texture})
  const flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
- let settings=profile(false,0)
+ let settings=initialPlan
  function fit(plan=settings){
   settings=plan
-  const limit=plan.budget
-  const k=min(devicePixelRatio,Math.sqrt(limit/(innerWidth*innerHeight)))
-  const w=max(64,2*Math.round(k*innerWidth*.5)),h=max(64,2*Math.round(k*innerHeight*.5))
+  const [w,h]=renderSize(plan,innerWidth,innerHeight,devicePixelRatio,min(extent,maxW),min(extent,maxH))
   renderer.setSize(w,h,false)
   camera.aspect=w/h;camera.updateProjectionMatrix()
   G.pixel.value=1.23/h;G.px.value.set(1/w,1/h)
-  const samples=min(renderer.capabilities.maxSamples,plan.samples)
+  const samples=msaa(plan.samples)
   // setSize alone does not invalidate MSAA when the CSS size is unchanged.
   if(frame.samples!==samples){frame.dispose();frame.samples=samples}
   G.quality.value=plan.quality
@@ -98,6 +103,7 @@ export async function makeView(canvas,uploadImages){
   const moon=stats.moon||0
   // The sixth seal is counted before the Emperor's victory animation ends.
   // Change the palette only once the player chooses to continue at dawn.
+  grade.material.uniforms.filmGrain.value=player.settings.grain/100
   grade.material.uniforms.epilogue.value=menu?0:stats.dawn?1:stats.nightmare?-1:0
   G.season.value.set(weight(2),weight(1))
   G.climate.value.set(weight(3),T.MathUtils.smoothstep(Math.min(moon,15-moon),0,1.15))

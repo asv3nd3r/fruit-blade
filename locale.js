@@ -19,6 +19,7 @@ const translations = {
   "Back": "Назад",
   "Sensitivity": "Чувствительность",
   "Graphics": "Графика",
+  "Film grain": "Зерно плёнки",
   "Auto": "Авто",
   "Head bob": "Покачивание камеры",
   "On": "Вкл.",

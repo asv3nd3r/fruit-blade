@@ -1,6 +1,7 @@
 import {loadPass} from './pass.js'
 import {AssetError,rememberPage} from './assets.js'
 import {profile} from './graphics.js'
+import {adaptiveQuality} from './adaptive.js'
 import {point,heading} from './world.js'
 
 import {landmarks} from './landmarks.js'
@@ -108,7 +109,8 @@ async function launch(){
  const audio=new Sound(config),path=progress()
  let available=false
  let mode='menu',elapsed=0,t=0,frameStart=0,hidden=false,redraw=true
- let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,stepDown=0
+ let stormAt=10.83,thunderAt=Infinity,stormStart=-99
+ const adaptive=adaptiveQuality()
  let lastFrame=0,dawnSeen=false
  const actions={
   offer(id){
@@ -125,8 +127,7 @@ async function launch(){
   mute(){audio.mute();menu.syncSound()},
   quality(){
     if(!available)return
-    frames=0;dtSum=0
-    stepDown=0
+    adaptive.reset()
     api.fit(profile(control.touch,config.quality));redraw=true
   },
   refresh(){redraw=true},
@@ -154,7 +155,7 @@ async function launch(){
  // The settings, controls, gallery and leaderboard already work. Don't
  // start a run (or a ranking session) until the full scene is on screen.
  await new Promise(resolve=>setTimeout(resolve,30))
- const api=await makeView(canvas,uploadImages)
+ const api=await makeView(canvas,uploadImages,profile(control.touch,config.quality))
  api.style=path.style
  const places=landmarks(api,(name,lap)=>audio.event(name,lap))
  const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api)
@@ -166,7 +167,7 @@ async function launch(){
  const ai=mission(api,audio,models)
  journey=journeyUI(control,actions,path.style)
  function go(next,freshRun=false){
-  mode=next;redraw=true;frameStart=0
+  mode=next;redraw=true;frameStart=0;adaptive.interrupt()
   if(mode!=='play'){control.pause();audio.enter(mode)}
   if(mode==='pause'||mode==='fail'||mode==='dawn')saveBest(ai.stats,player.distance)
   if(next==='shrine'){
@@ -250,19 +251,16 @@ async function launch(){
   if(!document.hidden&&(redraw||mode==='play'||mode==='menu'&&ms-lastFrame>1000/31)){
    const dt=frameStart&&(mode==='play'||mode==='menu')?clamp((ms-frameStart)*.001,0,.093):0
    frameStart=ms;lastFrame=ms;redraw=false
-   tick(dt)
-   if(dt>0&&mode==='play'&&!config.quality&&stepDown<2){
-    frames++;dtSum+=dt
-    if(frames>=76){
-     if(dtSum>2.31)api.fit(profile(control.touch,0,++stepDown))
-     dtSum=frames=0
-    }
+   if(dt>0&&mode==='play'&&config.quality===0){
+    const step=adaptive.sample(dt)
+    if(step!==null)api.fit(profile(control.touch,0,step))
    }
+   tick(dt)
   }
   requestAnimationFrame(loop)
  }
- window.addEventListener('resize',()=>redraw=true)
- document.addEventListener('visibilitychange',()=>{frameStart=0;audio.visibility()})
+ window.addEventListener('resize',()=>{redraw=true;frameStart=0;adaptive.interrupt()})
+ document.addEventListener('visibilitychange',()=>{frameStart=0;adaptive.interrupt();audio.visibility()})
  // Do not close a panel someone opened while the pass was loading.
  player.reset();ai.reset(false);path.reset()
  available=true
@@ -275,7 +273,7 @@ async function launch(){
  const vista=$('vista')
  vista.style.opacity=0
  setTimeout(()=>vista.remove(),460)
- if(DEV)window.lab={path,places,point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
+ if(DEV)window.lab={adaptive,path,places,point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
  window.ready=true
  rememberPage()
  requestAnimationFrame(loop)

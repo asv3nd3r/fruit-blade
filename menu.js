@@ -1,3 +1,4 @@
+import {qualityMode,qualityModes} from './graphics.js'
 import {collection} from './collection.js'
 import {tr,toggleLanguage} from './locale.js'
 import {trackModes} from './score.js'
@@ -6,14 +7,14 @@ const $=id=>document.getElementById(id)
 const read=key=>{try{return JSON.parse(localStorage.getItem('fruit217/'+key))||{}}catch{return {}}}
 const store=(key,x)=>{try{localStorage.setItem('fruit217/'+key,JSON.stringify(x))}catch{}}
 const reduced=matchMedia('(prefers-reduced-motion)').matches
-export const config={sense:90,quality:0,motion:!reduced,lightning:!reduced,follow:true,fov:74,
+export const config={sense:90,grain:0,motion:!reduced,lightning:!reduced,follow:true,fov:74,
  music:62,effects:82,ambience:69,track:'auto',muted:false}
 const saved=read('settings')
 const channels=['music','effects','ambience']
 if(trackModes.includes(saved.track))config.track=saved.track
 for(const key of channels)if(Number.isInteger(saved[key])&&saved[key]>=0&&saved[key]<=100)config[key]=saved[key]
 for(const key of ['motion','lightning','follow','muted'])if(typeof saved[key]==='boolean')config[key]=saved[key]
-for(const [k,a,b] of [['quality',0,2],['fov',50,105],['sense',25,185]])if(Number.isInteger(saved[k])&&saved[k]>=a&&saved[k]<=b)config[k]=saved[k]
+for(const [k,a,b] of [['grain',0,100],['fov',50,105],['sense',25,185]])if(Number.isInteger(saved[k])&&saved[k]>=a&&saved[k]<=b)config[k]=saved[k]
 const best=read('best')
 export function saveBest(st,distance){
  if(st.free)return
@@ -47,6 +48,7 @@ function keys(touch){
  ]
 }
 export function menus(control,audio,actions,path){
+ config.quality=qualityMode(control.touch,saved.quality)
  const available=()=>trackModes.filter(k=>k!=='daybreak'||path.owns(k))
  if(!available().includes(config.track))config.track='auto'
  const gallery=collection(path,audio,()=>{sheet('collection');$('panelTitle').focus({preventScroll:true})},id=>{
@@ -186,20 +188,26 @@ export function menus(control,audio,actions,path){
  }
  $('nextTrack').onclick=()=>skip(1);$('prevTrack').onclick=()=>skip(-1)
  for(const k of channels)$(k).oninput=e=>{config[k]=Number(e.target.value);audio.mix();syncSound()}
+ const picker=$('quality')
+ for(const id of qualityModes(control.touch))picker.add(new Option('',String(id)))
  function label(){
   for(const k of ['motion','lightning','follow'])set(k,yes(config[k]))
   soundLabel()
   const labels=control.touch?[tr('Авто · моб.','Mobile auto'),tr('Детали','Detail'),tr('Экономия','Battery')]:
-   [tr('Авто · ПК','Desktop auto'),tr('Кино','Cinematic'),tr('Скорость','Performance')]
-  set('quality',labels[config.quality])
+   [tr('Авто · ПК','Desktop auto'),tr('Кино','Cinematic'),tr('Скорость','Performance'),tr('Ultra · до 4K','Ultra · up to 4K')]
+  for(const option of picker.options)option.textContent=labels[option.value]
+  picker.value=config.quality
   $('angle').textContent=config.fov+'°'
+  $('grainValue').textContent=config.grain+'%'
+  $('grain').value=config.grain
   $('sensitivity').value=config.sense;$('fov').value=config.fov
  }
  label()
  function refresh(){label();store('settings',config);actions.refresh()}
  for(const k of ['motion','lightning','follow'])$(k).onclick=()=>{config[k]=!config[k];refresh()}
- $('quality').onclick=()=>{config.quality=(config.quality+1)%3;refresh();actions.quality()}
+ picker.onchange=()=>{config.quality=+picker.value;refresh();actions.quality()}
  $('sensitivity').oninput=e=>{config.sense=+e.target.value;refresh()}
+ $('grain').oninput=e=>{config.grain=+e.target.value;refresh()}
  $('fov').oninput=e=>{config.fov=+e.target.value;refresh()}
  if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)$('full').hidden=true
  $('full').onclick=async()=>{

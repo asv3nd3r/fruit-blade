@@ -166,6 +166,7 @@ varying vec2 U;
 uniform sampler2D frame,depth,vol,bloom1,bloom2,bloom3,bloom4;
 uniform vec4 sakura,cuts[5];
 uniform float epilogue;
+uniform float filmGrain;
 uniform vec2 px;
 uniform mat4 inv;
 uniform vec3 viewEye;
@@ -268,8 +269,10 @@ void main(){
  }
  if(st>-.43&&st<.37)col=blossom(col,ratio,st,r);
  col+=vec3(.001,.003,.007);
- float grain=hash3(gl_FragCoord.xy+mod(time,16.)*51.).x-.5;
- col+=grain*.013;
+ if(filmGrain>0.){
+  float grain=hash3(gl_FragCoord.xy+mod(time,16.)*51.).x-.5;
+  col+=grain*.013*filmGrain;
+ }
  #ifdef ACCUMULATE
  gl_FragColor=vec4(col*col/ACCUMULATE,1.);
  #else

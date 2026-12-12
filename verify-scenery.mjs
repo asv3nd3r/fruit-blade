@@ -4,7 +4,31 @@ import {point} from './course.js'
 import {tunnel} from './bore.js'
 import {temple,lantern,stone} from './sanmon.js'
 import {passWeather} from './shelter.js'
-import {profile} from './graphics.js'
+import {profile,qualityMode,qualityModes,renderSize} from './graphics.js'
+
+for(const touch of [false,true]){
+ const modes=qualityModes(touch)
+ assert.deepEqual(modes,touch?[2,0,1]:[2,0,1,3])
+ for(const invalid of [undefined,null,'0',false,2.5,4,-1])
+  assert.equal(qualityMode(touch,invalid),touch?0:1)
+ for(const mode of modes)assert.equal(qualityMode(touch,mode),mode)
+}
+assert.equal(qualityMode(true,3),0)
+assert.deepEqual(profile(true,3),profile(true,0))
+const ultra=profile(false,3),cinema=profile(false,1)
+assert.equal(ultra.budget,3840*2160)
+for(const prop of ['budget','reflection','fog'])assert.ok(ultra[prop]>cinema[prop])
+for(const prop of ['samples','drops','quality'])assert.ok(ultra[prop]>=cinema[prop])
+for(const [w,h,scale,maxW,maxH,expected] of [
+ [1920,1080,2,8192,8192,[3840,2160]],
+ [3840,2160,1,8192,8192,[3840,2160]],
+ [7680,4320,1,8192,8192,[3840,2160]],
+ [1280,720,1,8192,8192,[1280,720]],
+ [3840,2160,1,2048,4096,[2048,1152]],
+ [2160,3840,1,4096,2048,[1152,2048]],
+ [0,0,2,8192,8192,[64,64]]
+])assert.deepEqual(renderSize(ultra,w,h,scale,maxW,maxH),expected)
+
 
 for(const touch of [false,true]){
  const levels=[profile(touch,1),profile(touch,0),profile(touch,0,1),profile(touch,0,2)]

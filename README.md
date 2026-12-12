@@ -34,7 +34,15 @@ Choose **Free roam** to explore the same road at your own pace. Version 4.0 rebu
 | 888–912 m | Inside Ugetsu Tunnel, listen for the change in your footsteps. Watch where water leaks through the joints in the concrete. |
 | 1,227 m | Look up under the tiled gate for a bronze bell and a braided straw rope. |
 
-**Settings → Graphics** starts on Auto. It can lower the rendering resolution and reduce rain, reflections, shadows and fog during a run. Choose **Cinematic** or **Performance** on desktop, and **Detail** or **Battery** on touch devices. These settings leave movement, timing and scoring unchanged.
+## Graphics
+
+Open **Settings → Graphics** to choose a mode. The game remembers your choice in this browser.
+
+- **Desktop** starts in **Cinematic**. Choose **Ultra** for higher-resolution reflections and fog and up to 4K UHD at the display’s pixel density. Ultra uses more GPU memory. **Performance** reduces the load.
+- **Touch** starts in **Mobile auto**. Choose **Detail** for fixed high quality or **Battery** for lower power use.
+- **Auto** on either device adjusts resolution, rain, fog, reflections and shadows during play. It steps down after two seconds below 33 FPS and gradually recovers after sustained performance at 50 FPS or higher. A failed upgrade delays the next attempt.
+
+**Settings → Film grain** adjusts the effect independently in every mode. It starts at 0% (off). Set it to 100% to match the original film grain. Graphics settings leave movement, timing and scoring unchanged.
 
 ## Controls
 

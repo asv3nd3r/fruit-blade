@@ -43,7 +43,7 @@ export function controls(canvas,player,settings,actions){
     return
    }
    if(!active){
-    if(e.target.matches('input[type="text"]')){
+    if(e.target.matches('input[type="text"],select')){
      if(k==='Escape')e.target.blur()
      return
     }

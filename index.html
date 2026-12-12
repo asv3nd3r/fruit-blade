@@ -219,9 +219,15 @@ body.touch #sakura .legend{display:none}
 }
 #cells i{background:#ff5965;height:8px}
 #cells .empty{background:#fff3}
-#prefs .item{min-height:clamp(40px,7.35vh,74px)}
+#prefs .item{min-height:clamp(40px,6.5vh,68px)}
 .angleRow{display:flex;align-items:center;gap:12px}
-#angle{font:600 14px var(--mono)}
+#prefs output{font:600 14px var(--mono);white-space:nowrap}
+#prefs input{cursor:pointer}
+.qualityRow{position:relative;display:flex;align-items:center}
+.qualityRow svg{position:absolute;right:0;width:1.1em;pointer-events:none}
+#quality{appearance:none;-webkit-appearance:none;font:inherit;color:inherit;background:transparent;border:0;padding:.24em 1.4em .24em 0;text-align:right;text-align-last:right;cursor:pointer}
+#quality:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+#quality option{background:#0d1722;color:var(--ink)}
 @media(max-aspect-ratio:93/100){
  #menu{background:linear-gradient(0deg,#02070dea,#020711a6 52%,transparent 78%,#040a1390)}
  #menu:not(.shade) main{margin-top:auto;margin-bottom:6vh}
@@ -696,7 +702,8 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
   <div id="prefs" hidden>
    <label class="item">Field of view <span class="angleRow"><output id="angle" for="fov">74°</output><input type="range" min="50" max="105" value="74" id="fov" aria-label="Field of view"></span></label>
    <label class="item">Sensitivity <input type="range" min="25" max="185" step="5" value="90" id="sensitivity"></label>
-   <button class="item" id="quality">Graphics<span>Auto</span></button>
+   <label class="item">Graphics<span class="qualityRow"><select id="quality" aria-label="Graphics"></select><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></label>
+   <label class="item">Film grain <span class="angleRow"><output id="grainValue" for="grain">0%</output><input type="range" min="0" max="100" value="0" id="grain" aria-label="Film grain"></span></label>
    <button class="item" id="follow">Follow bends<span>On</span></button>
    <button class="item" id="motion">Head bob<span>On</span></button>
    <button class="item" id="lightning">Lightning flashes<span>On</span></button>

@@ -1,3 +1,4 @@
+import {surfaces} from './pass.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as shader from './shaders.js'
@@ -50,24 +51,17 @@ export function build(scene,tex,G){
  return {...first,tex,roads,litter,update,wallX,wallH,pieces}
 }
 export const uniforms=(obj)=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,{value:v}]))
-export async function maps(){
- const tex={},loader=new T.TextureLoader()
- const files={}
- for(let k of ['leaf','spray','fern','cedar','shrub','valley'])files[k]=k+'.webp'
- for(let [k,path] of Object.entries({pave:'worn_asphalt',bank:'mossy_stone_wall',rock:'mossy_rock',bark:'japanese_cedar_bark',dirt:'leaves_forest_ground'})){
-  for(let [d,s] of [['','diff'],['N','nor_gl'],['H','disp']])files[k+d]=path+'_'+s+'.webp'
- }
- const count=Object.keys(files).length
- let loaded=0
- await Promise.all(Object.entries(files).map(async([k,f])=>{
-  let t=await loader.loadAsync(window._files?.[f]||'assets/'+f)
+// Stable texture references let us build the full scene and compile the
+// materials while the original images download. No placeholder is rendered.
+export function maps(){
+ const tex={}
+ for(const [k,f] of Object.entries(surfaces)){
+  const t=tex[k]=new T.Texture()
   const tiled=f.includes('_')
   t.wrapS=t.wrapT=tiled?T.RepeatWrapping:T.ClampToEdgeWrapping
   if(k==='valley')t.wrapS=T.MirroredRepeatWrapping
   t.anisotropy=tiled?(k.startsWith('pave')?8:3):2
-  tex[k]=t
-  document.querySelector('.bar')?.style.setProperty('--progress',.04+.91*(++loaded/count))
- }))
+ }
  let data=new Uint8Array(256*256*4)
  for(let i=0;i<data.length;i++)data[i]=Math.floor(rnd()*256)
  let noise=new T.DataTexture(data,256,256,T.RGBAFormat)
@@ -260,7 +254,7 @@ function forest(world,tex,index){
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
    let u=i/nx,v=j/ny
    let pt=vec((u-pivot)*width,v*height,bend*pow(u-.5,2)*2+arc*v*v).applyQuaternion(q).add(p)
-   pos.push(...pt);uv.push(mirror?1-u:u,v)
+   pos.push(pt.x,pt.y,pt.z);uv.push(mirror?1-u:u,v)
    wind.push(amp*(name==='spray'?abs(u-pivot):v))
    let dim=(.35+.65*v)*R(.89,1.11)
    tint.push(sx*dim,sy*dim,sz*dim)
@@ -392,7 +386,7 @@ function forest(world,tex,index){
  // Tufts of grass and curled leaf litter have individual silhouettes and normals.
  function groundCover(grass){
   let pos=[],shade=[],idx=[]
-  const emit=(v,t,m)=>{pos.push(...v);shade.push(...t.map(x=>x*m))}
+  const emit=(v,t,m)=>{pos.push(v.x,v.y,v.z);shade.push(t[0]*m,t[1]*m,t[2]*m)}
   for(let i=0;i<(grass?8200:1540);i++){
    let s=R(0,L),side=rnd()>.54?-1:1,u=side*(grass?R(2.31,2.83):2.48-pow(rnd(),3)*R(.4,2.4))
    if(!grass&&rnd()>.62+.37*sin(s*1.8))continue

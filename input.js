@@ -141,7 +141,7 @@ export function controls(canvas,player,settings,actions){
   return input
  }
  return {read,touch,releaseDuck(){duck=false;$('duck').classList.remove('held')},select(id){if(active)selection=id},get locked(){return locked},swung(){queue=0},
-  play(){release();active=true;canvas.focus({preventScroll:true});capture()},
+  play(current=player){player=current;release();active=true;canvas.focus({preventScroll:true});capture()},
   pause(){active=false;release();if(document.pointerLockElement===canvas)document.exitPointerLock?.();locked=false}
  }
 }

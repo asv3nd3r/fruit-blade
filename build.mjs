@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {copyFileSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 
@@ -21,8 +22,15 @@ if(!offline){
 <meta name="twitter:image:alt" content="${alt}">
 <title>`)
 }
+const assets={}
+if(!offline){
+ for(const file of readdirSync('docs/assets').sort()){
+  const bytes=readFileSync('docs/assets/'+file)
+  assets[file]=[bytes.length,createHash('sha256').update(bytes).digest('hex')]
+ }
+}
 const src=await build({
- entryPoints:['main.js'],bundle:true,format:'iife',define:{DEV:'false'},
+ entryPoints:['main.js'],bundle:true,format:'iife',define:{DEV:'false',PASS_FILES:JSON.stringify(assets)},
  minify:true,write:false,legalComments:'inline'
 })
 const license=readFileSync('licenses/three.txt','utf8')

@@ -1,9 +1,9 @@
+import {asset} from './assets.js'
 import {spirits} from './spirits.js'
 import {guardianKinds,guardianAt,interval} from './encounters.js'
 import {rituals} from './rituals.js'
 import {clips} from './clips.js'
 import {Score,autoTrack,trackOffset} from './score.js'
-const asset=name=>window._files?.[name+'.mp3']||'assets/'+name+'.mp3'
 const rand=(a,b)=>a+Math.random()*(b-a)
 const fruits=[['melon-a','melon-b'],['orange-a','orange-c'],['apple-a','apple-b'],['kiwi-a','kiwi-b'],['dragon-b','dragon-c']]
 const swishes=['swish-a','swish-d','swish-e','swish-f']
@@ -66,10 +66,7 @@ export class Sound{
     this.buffers.delete(key)
    }
   }
-  const task=fetch(asset(name)).then(r=>{
-   if(!r.ok)throw Error('audio unavailable')
-   return r.arrayBuffer()
-  }).then(b=>ctx.decodeAudioData(b)).catch(()=>{
+  const task=asset(name+'.mp3',async blob=>ctx.decodeAudioData(await blob.arrayBuffer())).catch(()=>{
    this.buffers.delete(name)
    return null
   })

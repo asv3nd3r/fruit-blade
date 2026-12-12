@@ -8,7 +8,7 @@
     "start": "node dev.mjs",
     "pack": "node build.mjs --offline",
     "build": "node build.mjs",
-    "test": "node verify.mjs"
+    "test": "node verify.mjs && node verify-assets.mjs"
   },
   "dependencies": {
     "esbuild": "0.28.2",

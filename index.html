@@ -94,12 +94,16 @@ input{width:clamp(100px,14vw,212px);accent-color:var(--sun)}
 #jump{right:calc(7vw + 9px);bottom:calc(8vh + 87px)}
 #duck{left:calc(7vw + 124px);bottom:9vh}
 body.touch #note{bottom:2vh;font-size:12px}
-#load{background:#061019;display:grid;place-content:center;text-align:center;transition:opacity .48s;pointer-events:none}
-#load .stamp{justify-content:center}
-#load p{font-size:16px;opacity:.93;margin:16px 20px}
-.bar{height:2px;background:#adc8d529;position:relative;overflow:hidden;margin:7px auto;width:172px}
-.bar:after{content:"";width:46%;height:100%;position:absolute;background:var(--sun);left:0;animation:load 1.18s linear infinite}
-@keyframes load{from{transform:translateX(-105%)}to{transform:translateX(225%)}}
+#vista{pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 72% 30%,#284c63,#0b1e2e 60%,#051321);transition:opacity .42s}
+#vista img{width:100%;height:100%;object-fit:cover;object-position:65% 45%;animation:appear .35s both}
+#load{width:min(320px,82vw);min-height:clamp(47px,7.3vh,67px);display:grid;align-content:center;gap:10px}
+#load .row{gap:6px;font-weight:570;font-size:clamp(14px,1.18vw,18px)}
+#percent{font:600 13px var(--mono);color:var(--sun)}
+.bar{height:3px;background:#b2d1e63d}
+.bar:after{content:"";display:block;width:100%;height:100%;background:var(--sun);transform:scaleX(var(--progress,0));transform-origin:left;transition:transform .18s}
+#problem{background:#061019f5;display:grid;place-content:center;padding:24px;gap:24px;z-index:20}
+#problem button{justify-self:start;justify-content:center}
+#firstRun:disabled,#rankPlay:disabled{opacity:.5;pointer-events:none}
 @keyframes appear{from{opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(13px)}}
 @media(max-width:710px){
@@ -164,7 +168,6 @@ body.touch #cells i{width:19px;height:5px}
 @media(max-width:600px){header .row{gap:6px}header{gap:3px}.meta{gap:8px}.jp{font-size:15px;letter-spacing:.25em}header button{padding:5px}#language{font-size:11px;gap:3px}#panel{padding-right:4px}.item span{white-space:normal;text-align:right}.item{gap:10px}}
 @media(max-height:520px){#menu{padding-top:2vh;padding-bottom:2vh}#panel{max-height:66vh}footer button{padding:2px 0}#prefs .item{min-height:39px}}
 @media(max-width:360px){.meta svg{width:32px}.jp{letter-spacing:.13em}}
-.bar:after{animation:none;transform:scaleX(var(--progress,.035));width:100%;transform-origin:left;transition:transform .2s}
 /* Fruit Blade */
 :root{--sun:#ffca54}
 #title{position:relative;isolation:isolate;font-size:clamp(60px,min(8.3vw,13.5vh),165px);font-style:italic;line-height:.87;letter-spacing:-.06em;transform:rotate(-4deg);transform-origin:left center;width:fit-content;filter:drop-shadow(0 6px 4px #07132166);margin:4.8vh 0 3.3vh -.04em}
@@ -627,6 +630,7 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
  <path d="M6 3h12v5c0 4.7-2.6 8-6 8s-6-3.3-6-8zM6 5H2v1a6 6 0 0 0 5.3 6M18 5h4v1a6 6 0 0 1-5.3 6M12 16v3m-4 2h8m-6 0 2-2 2 2"/>
 </symbol></svg>
 <canvas id="game" tabindex="-1" aria-label="Fruit Blade. First-person game."></canvas>
+<div class="layer" id="vista" aria-hidden="true"></div>
 <div class="layer" id="menu" hidden>
  <header>
   <div class="meta" aria-label="Rainy pass"><svg viewBox="0 0 51 32" aria-hidden="true"><path d="M2 27 17 6l7 10L34 2l15 25H2ZM16 27l9-12m4-6 4 3 4-2 4 4M13 12l4 2 3-3"/></svg><span class="jp" lang="ja">雨の峠</span></div>
@@ -655,8 +659,9 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
    <p id="postHint" role="status"></p>
   </div>
   <div class="row" id="actions">
-   <button class="primary" id="start"><span id="startText">Start game</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
-   <button class="secondary" id="alt"></button>
+   <div id="load" role="status"><div class="row"><span>Loading the pass…</span><span id="percent">0%</span></div><div class="bar"></div></div>
+   <button class="primary" id="start" hidden><span id="startText">Start game</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+   <button class="secondary" id="alt" hidden></button>
   </div>
  </main>
  <section id="panel" hidden>
@@ -679,10 +684,10 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
     <svg aria-hidden="true"><use href="#cup"/></svg>
     <strong>No scores yet</strong>
     <p>Finish a run and post your score to take the lead.</p>
-    <button id="firstRun" class="primary">Start run<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+    <button id="firstRun" disabled class="primary">Start run<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
    </div>
    <div class="row" id="rankFoot"><p id="rankStatus" role="status"></p>
-    <button id="rankPlay" hidden>Start run<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+    <button id="rankPlay" disabled hidden>Start run<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
    </div>
    <button id="retryBoard" class="secondary" hidden>Try again</button>
   </div>
@@ -777,7 +782,7 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
  <button id="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="m6 9 6-6 6 6m-6-6v14M6 21h12"/></svg></button>
  <button id="duck" aria-label="Crouch"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6m-6 6V3M6 21h12"/></svg></button>
 </div>
-<div id="load" class="layer"><div class="stamp">Fruit Blade　 /　 217</div><p>Loading the pass…</p><div class="bar"></div></div>
+<div id="problem" hidden role="alert" class="layer"><p id="reason"></p><button id="retry" class="primary">Try again</button></div>
 <script src="bundle.js"></script>
 </body>
 </html>

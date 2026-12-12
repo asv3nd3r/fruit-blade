@@ -1,3 +1,5 @@
+import {loadPass} from './pass.js'
+import {AssetError,rememberPage} from './assets.js'
 import {profile} from './graphics.js'
 import {point,heading} from './world.js'
 
@@ -102,17 +104,9 @@ function status(player,st,control,elapsed,hidden){
  marker.toggleAttribute('hidden',!show)
 }
 async function launch(){
- const api=await makeView(canvas),audio=new Sound(config)
- const path=progress()
- api.style=path.style
- const places=landmarks(api,(name,lap)=>audio.event(name,lap))
- const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api)
- const models=makeFruits(api)
- api.player=player
- api.trail=trail(api)
- api.curse=curseFruit()
- const actors=guardians(api,models)
- const ai=mission(api,audio,models)
+ const uploadImages=loadPass()
+ const audio=new Sound(config),path=progress()
+ let available=false
  let mode='menu',elapsed=0,t=0,frameStart=0,hidden=false,redraw=true
  let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,stepDown=0
  let lastFrame=0,dawnSeen=false
@@ -126,10 +120,11 @@ async function launch(){
    }
    return true
   },
-  lamp(){player.light=1-player.light;audio.tick()},
+  lamp(){if(!available)return;player.light=1-player.light;audio.tick()},
   hide(){hidden=!hidden},
   mute(){audio.mute();menu.syncSound()},
   quality(){
+    if(!available)return
     frames=0;dtSum=0
     stepDown=0
     api.fit(profile(control.touch,config.quality));redraw=true
@@ -138,6 +133,7 @@ async function launch(){
   back(){if(!menu.back()&&mode==='pause')actions.start()},
   pause(){if(mode==='play')go('pause')},
   start(){
+   if(!available)return
    if(mode==='menu'||mode==='fail')fresh(false)
    else if(mode==='dawn'){
     ai.stats.nightmare=true
@@ -146,13 +142,28 @@ async function launch(){
    }else if(mode==='pause')go('play')
   },
   alt(){
+   if(!available)return
    if(mode==='menu')fresh(true)
    else if(mode==='dawn'){ai.stats.done=true;go('fail')}
    else fresh(false,true)
   }
  }
- const control=controls(canvas,player,config,actions)
+ const control=controls(canvas,null,config,actions)
  const menu=menus(control,audio,actions,path)
+ menu.show('menu',{},0,0)
+ // The settings, controls, gallery and leaderboard already work. Don't
+ // start a run (or a ranking session) until the full scene is on screen.
+ await new Promise(resolve=>setTimeout(resolve,30))
+ const api=await makeView(canvas,uploadImages)
+ api.style=path.style
+ const places=landmarks(api,(name,lap)=>audio.event(name,lap))
+ const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api)
+ const models=makeFruits(api)
+ api.player=player
+ api.trail=trail(api)
+ api.curse=curseFruit()
+ const actors=guardians(api,models)
+ const ai=mission(api,audio,models)
  journey=journeyUI(control,actions,path.style)
  function go(next,freshRun=false){
   mode=next;redraw=true;frameStart=0
@@ -163,7 +174,7 @@ async function launch(){
    return
   }
   menu.show(mode,ai.stats,elapsed,Math.floor(player.distance),freshRun)
-  if(mode==='play'){control.play();audio.start(ai.stats.free,freshRun)}
+  if(mode==='play'){control.play(player);audio.start(ai.stats.free,freshRun)}
  }
  function fresh(free,home=false){
   player.reset();ai.reset(free);path.reset();dawnSeen=ai.stats.dawn=false
@@ -212,6 +223,7 @@ async function launch(){
   if(playing){
    const phase=ai.stats.boss?.phase
    if(phase!==prior&&['intro','strike','win','warn'].includes(phase))control.releaseDuck()
+   if(!ai.stats.free&&player.distance>=48)journey.prepareShrine()
    path.update(ai.stats)
    audio.update(player,ai.stats)
   }
@@ -251,21 +263,32 @@ async function launch(){
  }
  window.addEventListener('resize',()=>redraw=true)
  document.addEventListener('visibilitychange',()=>{frameStart=0;audio.visibility()})
- actions.quality();fresh(false,true);tick(0)
+ // Do not close a panel someone opened while the pass was loading.
+ player.reset();ai.reset(false);path.reset()
+ available=true
+ actions.quality()
+ audio.enter('menu')
+ tick(0)
+ $('firstRun').disabled=$('rankPlay').disabled=false
+ $('load').remove()
+ $('start').hidden=$('alt').hidden=false
+ const vista=$('vista')
+ vista.style.opacity=0
+ setTimeout(()=>vista.remove(),460)
  if(DEV)window.lab={path,places,point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
  window.ready=true
- $('load').style.opacity=0;setTimeout(()=>$('load').remove(),520)
+ rememberPage()
  requestAnimationFrame(loop)
 }
 function fail(msg){
  window.failure=String(msg)
- if(!$('load')){
-   let notice=document.createElement('div');notice.id='load';notice.className='layer'
-   notice.append(document.createElement('p'));document.body.append(notice)
- }
- $('load').style.opacity=1
- document.querySelector('#load p').textContent=tr("Не удалось запустить 3D. Открой файл в браузере с WebGL 2 и аппаратным ускорением. Если вкладка потеряла графический контекст, перезагрузи её.","Could not load the game. Check your connection and reload in a browser with WebGL 2 and hardware acceleration enabled.")
- document.querySelector('.bar')?.remove()
+ const notice=$('problem')
+ notice.hidden=false
+ $('reason').textContent=msg instanceof AssetError?
+  tr('Не удалось загрузить перевал. Проверь подключение и попробуй ещё раз.','The pass could not load. Check your connection and try again.'):
+  tr('Не удалось запустить 3D. Проверь, что в браузере включены WebGL 2 и аппаратное ускорение.','Could not start 3D. Check that WebGL 2 and hardware acceleration are enabled.')
+ $('retry').onclick=()=>location.reload()
+ $('retry').focus()
 }
 canvas.addEventListener('webglcontextlost',()=>fail('WebGL context lost'))
 launch().catch(e=>{console.error(e);fail(e)})

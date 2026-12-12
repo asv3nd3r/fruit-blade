@@ -10,7 +10,7 @@ import {screenVS} from './shaders.js'
 
 const {floor,max,min}=Math
 const vec=()=>new T.Vector3()
-export async function makeView(canvas){
+export async function makeView(canvas,uploadImages){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false})
  renderer.autoClear=false
  if(!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float'))throw Error('This renderer requires HDR color buffers in WebGL 2.')
@@ -55,10 +55,20 @@ export async function makeView(canvas){
   renderer.setRenderTarget(target);renderer.clear();renderer.render(object,cam)
  }
  fit()
- const tex=await maps()
+ const tex=maps()
  G.noiseMap.value=tex.noise
  const world=build(scene,tex,G)
  const dry=[...world.roads,...world.litter]
+ // Compile against the actual HDR target. The very first shadow pass
+ // samples leaf alpha, so attach every decoded original before calling cast.
+ renderer.setRenderTarget(pool)
+ renderer.compile(scene,camera)
+ renderer.setRenderTarget(null)
+ await uploadImages((key,image)=>{
+  tex[key].image=image
+  tex[key].needsUpdate=true
+  renderer.initTexture(tex[key])
+ })
  const shadowPass=cast(scene,paint,G,false)
  G.car.value.copy(point(1,0,1.5))
  shadowPass()

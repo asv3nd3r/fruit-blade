@@ -14,6 +14,8 @@ I built this endless first-person arcade game with **GPT-6.3 Astra** and **Three
 
 The Blood Moon has woken the orchard spirits. Light all **six lanterns** in one run to bring back the dawn.
 
+The menu opens as the pass loads. You can adjust graphics, browse the collection or check the controls while you wait. The game keeps the original textures in your browser for subsequent visits.
+
 Choose **Start run**. Listen for rustling leaves, then tap once when the ring turns gold. One swing can catch several fruit. If you miss, wait for the red arc to fade.
 
 - **Let the purple X pass.** Slicing a cursed fruit costs one of your five health points and breaks your combo.
@@ -122,6 +124,10 @@ npm start
 Open [the development server](http://127.0.0.1:4217/). Reload to rebuild the JavaScript bundle. Set `PORT` to change the port.
 
 `npm run build` rebuilds the static site in `docs/`. GitHub Pages serves that directory from `main`. Commit the rebuilt files alongside source changes.
+
+The build fingerprints the assets in `docs/assets/`. The renderer builds the road, compiles shaders and uploads decoded textures during the download. The first frame waits for every full-resolution map. The published game can retry a stalled download against a pinned copy in this repository. Update the commit in `assets.js` when the art or audio changes. The browser checks file hashes before accepting the backup.
+
+The service worker in `docs/launch.js` only handles the game's own page. It tries the network first and falls back to a saved copy after 1.2 seconds or a connection failure. A first visit still needs GitHub Pages. Sound and shrine artwork load on demand, so a cached page may lack some audio or artwork when offline.
 
 Local builds work without credentials. Only the published game contacts the shared leaderboard. For a separate leaderboard, configure [leaderboard.json](leaderboard.json) with your own Unbase project and site origin, set its **publishable** key in [ranking.js](ranking.js) and update the site check in [leaderboard.js](leaderboard.js). Keep the owner key out of the browser and the repository.
 

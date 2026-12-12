@@ -133,7 +133,7 @@ export function menus(control,audio,actions,path){
  // Keep the audio button itself as a one-click unlock in that state.
  const unlock=e=>{
   if(e.target.closest?.('#speaker,#audio')||e.code==='KeyM')return
-  if(audio.blocked)audio.wake()
+  if(!audio.ctx||audio.blocked)audio.wake()
  }
  for(const type of ['pointerdown','keydown','click'])document.addEventListener(type,unlock,true)
  for(const id of ['menu','shrine']){

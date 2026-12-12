@@ -1,3 +1,4 @@
+import {imageAsset} from './assets.js'
 import {tr} from './locale.js'
 import {interval} from './encounters.js'
 const $=id=>document.getElementById(id)
@@ -80,7 +81,17 @@ export function journeyUI(control,actions,style={}){
   b.title=label(i+1)+' — '+about(i+1)
  })
  labels()
- $('altar').src=window._files?.['shrine.png']||'assets/shrine.png'
+ // Only a ranked run can reach the shrine. Load during the approach,
+ // leaving the menu and free roam free of this 2.8 MB transfer.
+ let artwork,failed=false
+ function prepareShrine(reveal=false){
+  if(artwork&&!(reveal&&failed))return
+  failed=false
+  artwork=imageAsset('shrine.png').then(image=>{
+   image.id='altar';image.alt=$('altar').alt
+   $('altar').replaceWith(image)
+  }).catch(()=>{failed=true})
+ }
  for(let i=0;i<3;i++){
   picks[i].onclick=()=>actions.offer(i+1)
   B[i].onpointerdown=e=>{e.preventDefault();control.select(i+1)}
@@ -88,6 +99,7 @@ export function journeyUI(control,actions,style={}){
  }
  let lang='',signature=''
  function reveal(s){
+  prepareShrine(true)
   $('hud').hidden=$('touch').hidden=$('damage').hidden=true
   $('shrine').hidden=false
   const id=s.unlocked
@@ -159,5 +171,5 @@ export function journeyUI(control,actions,style={}){
   if(b?.hp>0&&b.phase!=='intro'&&s.readyCue<=0&&!s.emptyCue&&s.charge===100)return pad.touch?tr('Цветок снимет одну метку','Tap the flower for one seal'):tr('R   ·   Снять одну метку','R   ·   Break one seal')
   return hint
  }
- return {update,reveal}
+ return {update,reveal,prepareShrine}
 }

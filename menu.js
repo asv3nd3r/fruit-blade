@@ -117,6 +117,31 @@ export function menus(control,audio,actions){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPreview()})
  window.addEventListener('pagehide',stopPreview)
  $('speaker').onclick=$('audio').onclick=actions.mute
+ // If the browser blocks autoplay, retry synchronously on the first user gesture.
+ // Keep the audio button itself as a one-click unlock in that state.
+ const unlock=e=>{
+  if(e.target.closest?.('#speaker,#audio')||e.code==='KeyM')return
+  if(audio.blocked)audio.wake()
+ }
+ for(const type of ['pointerdown','keydown','click'])document.addEventListener(type,unlock,true)
+ for(const id of ['menu','shrine']){
+  const root=$(id)
+  root.addEventListener('pointerover',e=>{
+   const b=e.target.closest('button:enabled')
+   if(e.pointerType==='mouse'&&b&&!b.contains(e.relatedTarget))audio.ui(true)
+  })
+  root.addEventListener('click',e=>{
+   if(e.target.closest('button:enabled')&&!e.target.closest('#speaker,#audio,#start,#alt,#audition,#offers'))audio.ui(false)
+  },true)
+ }
+ function speaker(){
+  const btn=$('speaker')
+  btn.classList.toggle('locked',audio.blocked)
+  btn.setAttribute('aria-pressed',String(!audio.muted&&!audio.blocked))
+  btn.setAttribute('aria-label',audio.blocked?tr('Включить звук','Enable sound'):tr('Звук','Audio'))
+  document.body.classList.toggle('mute',audio.muted||audio.blocked)
+ }
+ audio.onState=speaker
  const set=(id,v)=>$(id).querySelector('span').textContent=v
  const yes=b=>b?tr('Вкл.','On'):tr('Выкл.','Off')
  function soundLabel(){
@@ -132,10 +157,10 @@ export function menus(control,audio,actions){
   $('audition').disabled=audio.muted||!config.music
   $('mixHint').textContent=audio.muted?tr('Включи звук, чтобы послушать музыку.','Turn audio on to preview the music.'):
    !config.music?tr('Прибавь громкость музыки, чтобы послушать тему.','Turn up the music to preview a track.'):
-   auto?tr('В забеге музыка меняется с дистанцией и серией разрезов. В прогулке звучат «Фонари».','The score changes with distance and combos. Free roam plays Lanterns.'):
-    tr('Эта тема будет играть и в забеге, и в прогулке.','This track loops in both game modes.')
+   auto?tr('У каждого хранителя и Кровавой луны своя тема. В прогулке звучат «Фонари». В меню и святилище музыка меняется автоматически.','Each guardian and the Blood Moon have a theme. Free roam plays Lanterns. The menu and shrine have their own music.'):
+    tr('Эта тема звучит весь забег и в прогулке. Для музыки боссов выбери «Авто».','This track loops in both game modes. Choose Auto for guardian themes.')
   set('audio',yes(!audio.muted))
-  $('speaker').setAttribute('aria-pressed',String(!audio.muted));document.body.classList.toggle('mute',audio.muted)
+  speaker()
  }
  function syncSound(){
   if(audio.muted||!config.music)stopPreview()

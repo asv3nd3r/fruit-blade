@@ -181,7 +181,7 @@ export function mission(api,audio,models=makeFruits(api),roll=null){
   firstCharge=true
   stats.bolt=min(5,stats.bolt+1)
   if(stats.wear.some(x=>x>=2)&&++stats.restore>=3){
-   stats.wear.fill(0);stats.restore=0;notice('awake');emit('yuzu')
+   stats.wear.fill(0);stats.restore=0;notice('awake');emit('awake')
   }
  }
  function celebrate(b){

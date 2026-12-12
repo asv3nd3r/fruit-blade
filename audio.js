@@ -1,3 +1,4 @@
+import {rituals} from './rituals.js'
 import {clips} from './clips.js'
 import {Score,autoTrack,trackOffset} from './score.js'
 const asset=name=>window._files?.[name+'.mp3']||'assets/'+name+'.mp3'
@@ -22,20 +23,22 @@ export class Sound{
   this.previous={}
   this.voices=new Set()
   this.free=false
+  this.screen='menu'
   this.reset()
  }
  get muted(){return this.settings.muted}
  get selected(){
   const mode=this.settings.track
   if(mode!=='auto')return mode
-  return !this.atHome&&this.score?.mode==='auto'&&this.score?.current&&this.score.free===this.free?
-   this.score.current.name:autoTrack(this.free,0,0)
+  return !this.atHome&&this.score?.mode==='auto'&&this.score?.base&&this.score.free===this.free?
+   this.score.base:autoTrack(this.free,0,0)
  }
  reset(){
   for(const voice of this.voices)voice.stop()
   this.voices.clear()
   this.slow=false;this.lastCut=this.lastRustle=this.lastNote=this.lastFocus=this.lastSwing=-99
-  this.landmark=0
+  this.landmark=0;this.lastHealth=5;this.nextPulse=0;this.lastHover=-1
+  this.nextTrackAt=0;this.snowy=false
   if(this.ctx){
    this.low.frequency.cancelScheduledValues(this.ctx.currentTime)
    this.low.frequency.value=19000
@@ -57,6 +60,7 @@ export class Sound{
  }
  init(){
   const c=this.ctx=new AudioContext()
+  c.onstatechange=()=>this.onState?.()
   const limiter=c.createDynamicsCompressor()
   limiter.threshold.value=-8;limiter.knee.value=7;limiter.ratio.value=9
   limiter.attack.value=.003;limiter.release.value=.18
@@ -75,22 +79,77 @@ export class Sound{
   const data=this.noise.getChannelData(0)
   for(let i=0;i<data.length;i++)data[i]=rand(-1,1)
  }
- start(free,fresh){
-  this.stopPreview()
+ get blocked(){
+  return this.screen==='menu'&&!this.muted&&!!this.ctx&&this.ctx.state!=='running'
+ }
+ wake(){
   if(!this.ctx){
-   try{this.init()}catch{this.ctx=null;return}
+   try{this.init()}catch{this.ctx=null;return false}
   }
+  if(!document.hidden&&this.ctx.state!=='running')this.ctx.resume().catch(()=>{})
+  return true
+ }
+ // The menu, shrine, run and results share a single clock and two ambience beds.
+ // Only a real pause or a hidden tab freezes them.
+ enter(screen){
+  const was=this.screen
+  this.screen=screen
+  if(screen==='pause'){this.ctx?.suspend().catch(()=>{});return false}
+  if(!this.wake())return false
   const c=this.ctx
-  c.resume().catch(()=>{})
-  if(fresh)this.reset()
-  this.atHome=false
-  this.free=free
+  this.atHome=screen==='menu'
+  const game=screen==='play'
   this.mix()
+  if(!this.ritualBank)this.load('rituals').then(b=>{this.ritualBank=b})
   if(!this.bank)this.load('foley').then(b=>{this.bank=b})
   this.bed('rain',.60)
   this.bed('cedars',.73)
-  if(this.settings.music>0&&!this.muted)this.score.start(this.settings.track,free,fresh)
-  else this.score.start(null,free,fresh)
+  if(was!=='pause'||!game){
+   this.slow=false
+   smooth(c,this.low.frequency,19000,.10)
+   if(this.underLevel!==1){this.underLevel=1;smooth(c,this.underscoring.gain,1,.14)}
+  }
+  if(!game){
+   this.score.scene(screen==='fail'?null:screen)
+   if(screen==='shrine')this.play('gift',.5)
+   if(screen==='menu'){
+    this.reset()
+    this.nextThunder=c.currentTime+7.5
+    if(this.rainLevel)smooth(c,this.rainLevel,.60,.65)
+   }
+  }
+  this.onState?.()
+  return true
+ }
+ start(free,fresh){
+  this.stopPreview()
+  if(!this.enter('play'))return
+  if(fresh)this.reset()
+  this.free=free
+  if(fresh&&this.rainLevel)smooth(this.ctx,this.rainLevel,.60,.25)
+  this.score.start(this.settings.track,free,fresh)
+  if(fresh)this.play('accept',.45)
+ }
+ visibility(){
+  if(!this.ctx)return
+  if(document.hidden||this.screen==='pause')this.ctx.suspend().catch(()=>{})
+  else this.wake()
+ }
+ lobby(){
+  if(this.screen!=='menu'||this.ctx?.state!=='running'||this.muted)return
+  const t=this.ctx.currentTime
+  if(t>this.nextThunder){
+   this.nextThunder=t+rand(23,41)
+   this.play(this.pick('sky',['thunder-a','thunder-b']),.24,rand(-.4,.4),.87,0,this.world)
+  }
+ }
+ ui(hover){
+  if(!this.ctx||this.ctx.state!=='running'||this.muted||this.preview)return
+  if(hover){
+   if(this.ctx.currentTime-this.lastHover<.095)return
+   this.lastHover=this.ctx.currentTime
+  }
+  this.play(hover?'brush':'accept',hover?.16:.29,0,rand(.96,1.04))
  }
  bed(name,volume){
   if(this[name])return
@@ -108,20 +167,20 @@ export class Sound{
   if(this.ctx){
    const c=this.ctx
    smooth(c,this.out.gain,s.muted?0:.89)
-   smooth(c,this.music.gain,level(s.music)*1.11)
+   const theme=this.screen==='menu'?.84:this.screen==='shrine'?.82:1.11
+   smooth(c,this.music.gain,this.preview?0:level(s.music)*theme,.12)
    smooth(c,this.fx.gain,level(s.effects)*1.47)
-   smooth(c,this.world.gain,level(s.ambience))
+   const bed=this.screen==='shrine'?.35:this.screen==='menu'?.58:this.screen==='fail'?.87:1
+   smooth(c,this.world.gain,level(s.ambience)*bed,.14)
   }
   if(this.preview)smooth(this.preview.ctx,this.preview.vol.gain,s.muted?0:level(s.music)*.98)
  }
  mute(){
-  this.settings.muted=!this.muted
+  if(!this.blocked)this.settings.muted=!this.muted
+  if(!this.muted&&this.screen!=='pause')this.wake()
   this.mix()
-  if(!this.muted&&this.ctx?.state==='running'&&this.settings.music>0&&!this.score.mode){
-   this.score.start(this.settings.track,this.free,false)
-  }
+  this.onState?.()
  }
- pause(){this.ctx?.suspend().catch(()=>{})}
  // Audition through a separate context so opening the mixer cannot resume a paused run.
  async audition(name){
   this.stopPreview()
@@ -146,6 +205,7 @@ export class Sound{
   if(!this.preview)return
   const {ctx,vol}=this.preview
   this.preview=null
+  this.mix()
   smooth(ctx,vol.gain,0,.01)
   setTimeout(()=>ctx.close().catch(()=>{}),60)
  }
@@ -158,11 +218,12 @@ export class Sound{
  // Short cues share one decoded bank. A negative/positive pan follows the player.
  play(name,amp,pan=0,rate=1,delay=0,bus=this.fx,sweep=0){
   const c=this.ctx
-  if(!c||!this.bank){return false}
+  const bank=rituals[name]?this.ritualBank:this.bank
+  if(!c||!bank)return false
   if(this.muted)return true
-  const [offset,length]=clips[name],t=c.currentTime+delay
+  const [offset,length]=rituals[name]||clips[name],t=c.currentTime+delay
   const src=c.createBufferSource(),st=c.createStereoPanner()
-  src.buffer=this.bank;src.playbackRate.value=rate
+  src.buffer=bank;src.playbackRate.value=rate
   st.pan.value=pan
   if(sweep){
    st.pan.setValueAtTime(pan,t)
@@ -188,28 +249,34 @@ export class Sound{
   const play=(...args)=>this.play(...args)
   const note=i=>2**([0,4,7,12][i%4]/12)
   switch(name){
-   case 'daruma':play('thud',.68,0,.55);play('shrine',.31,0,.75,.08);break
-   case 'pitaya':play('focus',.35,0,.74);play('shrine',.24,0,1.42);break
+   case 'daruma':play('bound',.8,0,.83);play('shrine',.24,0,.75,.08);break
+   case 'pitaya':play('flight',.68,-.72,1,0,this.fx,1.4);play('shrine',.24,0,1.42);break
    case 'bound':play('spring',.39,0,.51);break
-   case 'splash':play('land',.55,0,.65);play('juice',.52,0,.49);break
-   case 'signal':play('koto',.48,(index-1)*.38,note(index));break
+   case 'splash':play('wave',.73);play('land',.29,0,.74);break
+   case 'signal':play('koto',.48,(index-1)*.38,note(index));if(this.ctx)this.dip(.63,.15);break
    case 'ring':play('bell',.39,0,note(index));break
    case 'clear':play('swish-e',.22,0,.78);break
    case 'victory':
-    play('shrine',.33,0,1.21)
-    for(let i=0;i<4;i++)play('koto',.32,0,note(i),i*.13)
+    play('gong',.84)
+    for(let i=0;i<4;i++)play('koto',.21,0,note(i),i*.13)
     play('melon-b',.48,0,.78);break
    case 'crack':play('apple-b',.61,0,.71);play('juice',.37,0,.85);break
    case 'impact':play('thud',.55,0,.62);play('thunder-b',.38,0,1.62);break
-   case 'moon':play('thunder-a',.44,0,.79);play('bell',.3,0,.44);break
+   case 'moon':play('blood',.7);play('bell',.23,0,.44);break
    case 'fan':play('swish-a',.42,-.51,1.16,0,this.fx,.16);break
    case 'wind':play('swish-b',.28,.52,.91,0,this.fx,.32);break
    case 'hammer':play('swish-d',.45,0,.67);break
-   case 'lost':play('bell',.37,0,.57);play('spring',.25,0,.72);break
-   case 'equip':play('koto',.34,0,note(index-1));break
+   case 'lost':play('sleep',.58,0,1,.14);break
+   case 'awake':play('awake',.53);break
+   case 'equip':{
+    const full=this.screen==='shrine'
+    play(['','silver','breeze','rumble'][index],full?.57:.28,0,full?1:1.25)
+    play('koto',full?.26:.14,0,note(index-1),.035)
+    break
+   }
    case 'curse':play('focus',.31,0,.82);play('koto',.26,0,.59);break
    case 'fox':play('bell',.25,0,1.57);break
-   case 'shrine':play('shrine',.42,0,1.27);break
+   case 'shrine':play('shrine',.23,0,1.27);break
    case 'yuzu':play('bell',.28,0,1.7);play('koto',.26,0,2,.12);break
    case 'jump':play('hop',.34,0,.72);break
    case 'duck':play('leaves-a',.32,0,.75);break
@@ -220,8 +287,42 @@ export class Sound{
  update(player,stats){
   if(!this.ctx)return
   const c=this.ctx,t=c.currentTime
-  this.score.update(player.distance,stats.combo)
-  const gain=stats.boss?.hp ? .52 : stats.cursed ? .68 : 1
+  if(stats.dead){
+   if(this.lastHealth>0){
+    this.lastHealth=0
+    this.score.scene(null)
+    smooth(c,this.low.frequency,19000,.12)
+    if(!this.play('fall',.73,0,.94,.22)){
+     for(const [i,f] of [440,349.23,293.66].entries())this.resonance(f,f,.10,1.24,.22+i*.3)
+    }
+   }
+   return
+  }
+  if(stats.shield>this.lastHealth)this.play('heal',.48,0,1,stats.boss ? .55 : 0)
+  if(stats.shield!==this.lastHealth){
+   this.lastHealth=stats.shield
+   this.nextPulse=t+.32
+  }
+  if(!stats.free&&stats.shield<=2&&t>=this.nextPulse){
+   const critical=stats.shield===1
+   this.nextPulse=t+(critical?.59:.91)
+   if(!this.play('pulse',critical?.48:.33,0,critical?1.1:.98)){
+    this.resonance(110,63,.093,.16)
+    this.resonance(104,60,.071,.13,.18)
+   }
+  }
+  const scene=stats.boss?.kind||(stats.moon>0?'moon':null)
+  this.score.update(player.distance,stats.combo,scene)
+  if(!stats.free&&this.settings.music&&!this.muted&&t>=this.nextTrackAt){
+   this.nextTrackAt=t+2
+   const mark=stats.defeated+1
+   if(!stats.boss&&217*mark-player.distance<92&&this.settings.track==='auto'){
+    this.load('music-'+(mark%2?'daruma':'dragon'))
+   }
+   if(stats.boss&&mark<=2)this.load('music-shrine')
+   if(mark===2&&stats.boss&&this.settings.track==='auto')this.load('music-moon')
+  }
+  const gain=stats.boss ? (stats.boss.hp ? .77 : .24) : stats.cursed ? .68 : 1
   if(gain!==this.underLevel){this.underLevel=gain;smooth(c,this.underscoring.gain,gain,.17)}
   const snowy=stats.season===3
   if(this.rainLevel&&this.snowy!==snowy){
@@ -239,7 +340,7 @@ export class Sound{
   }
   // An overlook with a pagoda and a row of torii recur in each group of road segments.
   const mark=Math.floor((player.distance+95)/144)
-  if(mark>this.landmark){
+  if(mark>this.landmark&&!stats.boss){
    this.landmark=mark
    this.play('shrine',.23,.54,.697,0,this.world)
    this.play('bell',.079,-.31,.66,2.4,this.world)
@@ -349,10 +450,11 @@ export class Sound{
  }
  hurt(){
   if(!this.ctx)return
-  this.play('thud',.68,0,.77)
-  this.play('spring',.33,.12,.56,.083)
-  this.tone(91,.12)
-  this.dip(.42,.3)
+  const hit=this.pick('hurt',['hurt1','hurt2','hurt3','hurt4'])
+  if(!this.play(hit,.87,0,rand(.94,1.06)))this.play('thud',.8,0,.77)
+  this.resonance(149,54,.29,.24)
+  this.resonance(302,144,.094,.11,.012)
+  this.dip(.26,.25)
  }
  tick(){this.tone(327,.07)}
  // Immediate feedback while the sample bank is downloading or unavailable.

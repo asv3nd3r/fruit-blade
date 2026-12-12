@@ -3,6 +3,7 @@ const translations = {
   "Fruit Blade. First-person game.": "Fruit Blade. Игра от первого лица.",
   "Rainy pass": "Дождливый перевал",
   "Audio": "Звук",
+  "Enable sound": "Включить звук",
   "Sound": "Звук",
   "Music and sound": "Музыка и звук",
   "Music": "Музыка",

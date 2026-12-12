@@ -1,4 +1,4 @@
-# Fruit Blade 2.0
+# Fruit Blade 2.1
 
 [**Play in your browser →**](https://asv3nd3r.github.io/fruit-blade/?lang=en) · [Controls](#controls) · [Guardians and gifts](#guardians-and-gifts) · [Leaderboard](#leaderboard) · [Development](#development)
 
@@ -35,6 +35,14 @@ For a quieter trip through rain, cherry blossoms, autumn leaves and snow, choose
 | Pause | Esc or P | Tap pause |
 
 **M** mutes audio. **H** hides the interface. In **Settings**, adjust the field of view (50°–105°), sensitivity, head bob, lightning flashes and automatic turns.
+
+## Music and sound
+
+The title theme plays over rain and distant thunder. If your browser holds back audio, choose **Enable sound** or interact with the menu. Use **Sound** to balance music, effects and ambience.
+
+**Auto** switches from the regular score to Daruma’s taiko, the Pitaya Dragon’s lantern rhythm and the Blood Moon theme. Pick one of the three regular tracks to keep it playing throughout a run instead. The shrine has its own music and each gift has a distinct sound.
+
+At two health points, listen for a heartbeat. It quickens at one. A rising chime confirms that you’ve recovered health.
 
 ## Guardians and gifts
 
@@ -86,5 +94,5 @@ Created by [@asv3nd3r](https://github.com/asv3nd3r).
 
 - [Three.js](https://threejs.org/) r180 powers the renderer. Its [MIT license](licenses/three.txt) is included in the build.
 - ImageGen produced the panorama and foliage textures. The [original prompts](images.json) are included.
-- [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the original soundtrack, ambience and sound effects. Version 2.0 pairs the same three tracks with new cues arranged in [Web Audio](audio.js). The rain comes from [rain.py](rain.py).
+- [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the original soundtrack, ambience and sound effects. Version 2.1 adds five original themes and 20 effects, bringing the total to eight themes and 53 recorded cues. [Web Audio](audio.js) handles the transitions and mix. The rain comes from [rain.py](rain.py).
 - [Poly Haven](https://polyhaven.com/license) provided the CC0 textures for [asphalt](https://polyhaven.com/a/worn_asphalt), [stone](https://polyhaven.com/a/mossy_stone_wall), [rock](https://polyhaven.com/a/mossy_rock), [cedar bark](https://polyhaven.com/a/japanese_cedar_bark) and the [forest floor](https://polyhaven.com/a/leaves_forest_ground).

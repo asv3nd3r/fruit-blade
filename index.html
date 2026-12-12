@@ -27,6 +27,14 @@ header{font-size:16px}
 .jp{font:650 17px/1.2 "Hiragino Sans",sans-serif;letter-spacing:.43em}
 header .row{gap:23px}
 header button{padding:7px}
+#speaker span{display:none}
+#speaker.locked{color:var(--sun);border:1px solid #ffc76780;border-radius:24px;font-size:14px;padding:7px 12px;background:#060c16b0;white-space:nowrap}
+#speaker.locked span{display:inline;font-size:13px;font-weight:650}
+@media(max-width:930px){
+ #speaker.locked{padding:6px}
+ #speaker.locked span{position:absolute;margin-top:57px;right:0;font-size:11px;letter-spacing:.02em;text-shadow:0 2px 4px #000}
+ #speaker.locked{position:relative}
+}
 #speaker .slash,body.mute #speaker .waves{display:none}
 body.mute #speaker .slash{display:block}
 main{margin-top:-1vh;animation:rise .57s ease-out both;max-width:660px}
@@ -497,7 +505,7 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
   <div class="row">
    <button id="rankingButton" aria-label="Leaderboard" aria-controls="leaders" hidden><svg aria-hidden="true"><use href="#cup"/></svg><span>Leaderboard</span></button>
    <button id="language" aria-label="Язык / Language">EN</button>
-   <button id="speaker" aria-label="Audio" aria-pressed="true" title="Audio · M"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="m16 9 6 6m-6 0 6-6"/></svg></button>
+   <button id="speaker" aria-label="Audio" aria-pressed="true" title="Audio · M"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="m16 9 6 6m-6 0 6-6"/></svg><span aria-hidden="true">Enable sound</span></button>
    <button id="full" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   </div>
  </header>

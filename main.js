@@ -142,7 +142,7 @@ async function launch(){
  journey=journeyUI(control,actions)
  function go(next,freshRun=false){
   mode=next;redraw=true;frameStart=0
-  if(mode!=='play'){control.pause();audio.pause()}
+  if(mode!=='play'){control.pause();audio.enter(mode)}
   if(mode==='pause'||mode==='fail')saveBest(ai.stats,player.distance)
   if(next==='shrine'){
    journey.reveal(ai.stats)
@@ -172,6 +172,7 @@ async function launch(){
   if(playing&&buttons.burst&&ai.burst(player))control.swung()
   const realDt=dt
   if(playing)dt=ai.worldDelta(realDt)
+  if(home)audio.lobby()
   if(home||playing)t+=dt
   if(playing){
    if(!ai.stats.dead){
@@ -224,7 +225,7 @@ async function launch(){
   requestAnimationFrame(loop)
  }
  window.addEventListener('resize',()=>redraw=true)
- document.addEventListener('visibilitychange',()=>{frameStart=0})
+ document.addEventListener('visibilitychange',()=>{frameStart=0;audio.visibility()})
  actions.quality();fresh(false,true);tick(0)
  if(DEV)window.lab={point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
  window.ready=true

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import './verify-trail.mjs'
 import './verify-journey.mjs'
+import './verify-score.mjs'
 import {statSync,readFileSync} from 'node:fs'
 import {Group,PerspectiveCamera,Scene} from 'three'
 import {mission} from './combat.js'
@@ -9,6 +10,9 @@ import {Motor,runSpeed,walkSpeed} from './motor.js'
 import {point,heading,shoulder} from './course.js'
 import {autoTrack,Score,tracks,trackModes} from './score.js'
 import {clips} from './clips.js'
+import {rituals} from './rituals.js'
+import {sceneTracks} from './score.js'
+import {Sound} from './audio.js'
 import {nickname,periods,ranking} from './ranking.js'
 
 assert.equal(runSpeed,5.64*1.20)
@@ -222,7 +226,7 @@ checkBurst()
 console.log('Sakura Burst charge, freeze, combo, queued fruit, rescue and reset verified.')
 
 assert.deepEqual(trackModes,['auto',...Object.keys(tracks)])
-for(const asset of ['foley','rain','cedars',...Object.keys(tracks).map(k=>'music-'+k)]){
+for(const asset of ['foley','rituals','rain','cedars',...Object.keys({...tracks,...sceneTracks}).map(k=>'music-'+k)]){
  assert.ok(statSync('docs/assets/'+asset+'.mp3').size>0)
 }
 let end=0
@@ -231,6 +235,37 @@ for(const [start,duration] of Object.values(clips)){
  end=start+duration
 }
 assert.ok(end<34.54846)
+assert.equal(Object.keys(rituals).length,20)
+end=0
+for(const [name,[start,duration]] of Object.entries(rituals)){
+ assert.ok(!clips[name]&&start-end>.07&&duration>0)
+ end=start+duration
+}
+assert.ok(end<27.55123)
+
+// Drive the same health transitions as a live run, with a controllable clock.
+{
+ const sound=new Sound({music:0})
+ const fired=[]
+ const player={distance:0,aim:0}
+ const stats={shield:5,combo:0,season:0}
+ const update=t=>{sound.ctx.currentTime=t;sound.update(player,stats)}
+ sound.ctx={currentTime:0}
+ sound.low={frequency:{setTargetAtTime(){}}}
+ sound.score={update(){},scene:n=>fired.push(n)}
+ sound.underLevel=1
+ sound.play=(name)=>{assert.ok(rituals[name]||clips[name]);fired.push(name);return true}
+ sound.dip=sound.resonance=()=>{}
+ update(0)
+ stats.shield=2;update(1);update(1.33);update(2);update(2.26)
+ stats.shield=1;update(2.5);update(2.83);update(3.43)
+ stats.shield=3;update(4);update(6)
+ stats.dead=true;stats.shield=0;update(7);update(7.3)
+ assert.deepEqual(fired,['pulse','pulse','pulse','pulse','heal',null,'fall'])
+ fired.length=0
+ for(let i=0;i<16;i++)sound.hurt()
+ assert.ok(fired.every((name,i)=>/^hurt[1-4]$/.test(name)&&name!==fired[i-1]))
+}
 assert.equal(autoTrack(false,94,7),'crossing')
 assert.equal(autoTrack(false,95,0),'storm')
 assert.equal(autoTrack(false,3,8),'storm')
@@ -278,7 +313,7 @@ score.start('crossing',false,false)
 await Promise.resolve()
 await advance(100)
 assert.equal(score.current.name,'crossing')
-console.log(Object.keys(clips).length+' sound cues, music transitions, retries, free roam and manual selection verified.')
+console.log(Object.keys(clips).length+Object.keys(rituals).length+' sound cues, music transitions, retries, free roam and manual selection verified.')
 
 // Test the complete score flow with an in-memory player and no network access.
 const rules=JSON.parse(readFileSync('leaderboard.json','utf8'))

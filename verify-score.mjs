@@ -3,7 +3,7 @@ import {Score,sceneTracks,trackOffset,trackModes} from './score.js'
 
 const recording={duration:23.75}
 const flush=async()=>{await Promise.resolve();await Promise.resolve()}
-const themes=['menu','shrine','daruma','dragon','moon']
+const themes=['menu','shrine','daruma','dragon','oni','shogun','hydra','emperor','moon']
 assert.deepEqual(Object.keys(sceneTracks),themes)
 for(const name of themes){
  assert.equal(trackModes.includes(name),false)
@@ -74,7 +74,7 @@ function setup(load=async()=>recording){
  score.update(320,0);await flush()
  assert.equal(score.current.name,'storm')
  advance(3)
- for(const name of ['dragon','moon']){
+ for(const name of ['dragon','oni','shogun','hydra','emperor','moon']){
   score.update(455,0,name);await flush()
   assert.equal(score.current.name,name)
   assert.equal(score.current.src.loopEnd,recording.duration)
@@ -155,5 +155,18 @@ function setup(load=async()=>recording){
  advance(26)
  score.update(434,10,'dragon');await flush()
  assert.equal(score.current.name,'dragon')
+}
+{
+ const {score,advance}=setup()
+ score.start('auto',false,true);await flush();advance(4)
+ score.update(1302,0,'emperor');await flush();advance(3)
+ score.scene('daybreak');await flush()
+ assert.equal(score.current.name,'daybreak')
+ advance(4)
+ score.start('auto',false,false);await flush()
+ assert.equal(score.current.name,'crossing')
+ score.start('daybreak',false,true);await flush()
+ score.update(217,0,'daruma');await flush()
+ assert.equal(score.current.name,'daybreak')
 }
 console.log('Adaptive scene loops, fades, manual selection, resume, retries and stale loads verified.')

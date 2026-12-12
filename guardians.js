@@ -1,193 +1,17 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {heading,point} from './course.js'
+import {guardianAt,guardianKinds,interval} from './encounters.js'
+import {rose,crimson,lime,gold,jade,ink,smooth,mix,TAU,sculpture,glaze} from './guardian-art.js'
+import {expression,darumaInk} from './guardian-mask.js'
+import {cast,court,eyes} from './guardian-court.js'
+import {hazards,fragments} from './guardian-effects.js'
 
-const {sin,cos,sqrt,abs,min,max,PI}=Math,TAU=PI*2
-const V=(...v)=>new T.Vector3(...v)
-const sat=n=>max(0,min(1,n))
-const smooth=n=>sat(n)**2*(3-2*sat(n))
-const mix=(a,b,k)=>a+(b-a)*k
-const rose=[1,.009,.137],crimson=[.42,.001,.064],lime=[.52,.84,.015]
-const jade=[.078,.39,.014],ink=[.021,.003,.016],gold=[1.6,.66,.047]
-const blend=(a,b,t)=>a.map((c,i)=>mix(c,b[i],sat(t)))
+const {sin,cos,sqrt,abs,min,max,PI}=Math
 
-// Build each articulated piece once, with one draw call per rigid part.
-function sculpture(){
- const parts=[]
- function add(g,tint){
-  const {position,uv}=g.attributes,colors=[]
-  for(let i=0;i<position.count;i++){
-   colors.push(...(typeof tint==='function'?tint(uv.getX(i),uv.getY(i)):tint))
-  }
-  g.deleteAttribute('uv')
-  g.setAttribute('paint',new T.Float32BufferAttribute(colors,3))
-  parts.push(g)
- }
- function oval(center,scale,tint,roll=0,yaw=0){
-  const g=new T.SphereGeometry(1,20,12)
-  g.scale(...scale).rotateZ(roll).rotateY(yaw).translate(...center)
-  add(g,tint)
- }
- function ribbon(nx,ny,shape,tint){
-  const g=new T.PlaneGeometry(1,1,nx,ny)
-  const {position,uv}=g.attributes
-  for(let i=0;i<position.count;i++)position.setXYZ(i,...shape(uv.getX(i),uv.getY(i)))
-  g.computeVertexNormals()
-  add(g,tint)
- }
- // Cupped bracts with a raised centre vein and folded tips.
- function leaf(nodes,radius,axis,base=rose,tip=lime){
-  const path=new T.CatmullRomCurve3(nodes.map(p=>V(...p)))
-  const span=V(...axis).normalize()
-  ribbon(8,14,(u,t)=>{
-   const v=2*u-1,w=radius*max(0,sin(PI*(.09+.91*t)))**.81
-   const fold=path.getTangent(t).cross(span).normalize()
-   const q=path.getPoint(t).addScaledVector(span,w*v)
-   q.addScaledVector(fold,w*(.33*abs(v)+.08*v*v-.10*(v===0)))
-   return q.toArray()
-  },(u,t)=>{
-   const c=blend(base,tip,smooth((t-.5+.19*abs(2*u-1))/.43))
-   return c.map(k=>k*(.65+.48*t+(u===.5?.31:0)))
-  })
- }
- function curl(nodes,radius,tint){
-  const path=new T.CatmullRomCurve3(nodes.map(p=>V(...p)))
-  const g=new T.TubeGeometry(path,32,1,7)
-  const {position,uv}=g.attributes
-  for(let i=0;i<position.count;i++){
-   const t=uv.getX(i),p=path.getPointAt(t)
-   p.lerp(V().fromBufferAttribute(position,i),radius*(1-.96*t**1.5))
-   position.setXYZ(i,p.x,p.y,p.z)
-  }
-  add(g,tint)
- }
- return {oval,leaf,curl,ribbon,geometry:()=>mergeGeometries(parts)}
-}
-
-// The hand-painted mask is projected onto the curved, wet peel in the shader.
-function darumaPaint(){
- const canvas=document.createElement('canvas')
- canvas.width=canvas.height=768
- const g=canvas.getContext('2d')
- g.translate(384,384);g.scale(3.84,3.84)
- g.lineCap='round';g.lineJoin='round'
- function gradient(y,r,a,b){
-  const f=g.createLinearGradient(0,y,0,y+r)
-  f.addColorStop(0,a);f.addColorStop(1,b)
-  return f
- }
- function ellipse(x,y,w,h,color){
-  g.fillStyle=color;g.beginPath();g.ellipse(x,y,w,h,0,0,TAU);g.fill()
- }
- function stroke(shape,width,color){
-  g.strokeStyle=color;g.lineWidth=width;g.stroke(new Path2D(shape))
- }
- function flourish(d,y){
-  const p=new Path2D(d)
-  stroke(d,4.6,'#19101a')
-  g.fillStyle=gradient(y,27,'#ffec8a','#bb600c');g.fill(p)
-  stroke(d,.8,'#ffcb4c')
- }
- for(const side of [-1,1]){
-  g.save();g.scale(side,1)
-  const eye=g.createRadialGradient(24,-6,3,26,-10,20)
-  eye.addColorStop(0,'#fffbd8');eye.addColorStop(.67,'#ffe4a8');eye.addColorStop(1,'#94501b')
-  ellipse(26,-12,21,20,'#352014')
-  ellipse(26,-12,18,17,eye)
-  ellipse(21,-12,10,11,'#8e5418')
-  ellipse(21,-12.7,9.7,10,'#160e15')
-  ellipse(21-4*side,-16,2.9,2.9,'#ffffff')
-  ellipse(21+4*side,-10,1,1,'#ffefa9')
-  stroke('M 5 -28 Q 9 -8 22 -18 C 51 -45 56 -22 64 -21',10,'#160f0d')
-  flourish('M 7 -38 C -4 -25 5 -14 17 -20 C 33 -28 47 -54 57 -37 Q 61 -30 70 -31 C 64 -20 54 -24 48 -28 C 37 -36 25 -11 11 -12 Q -6 -14 7 -38 Z',-41)
-  stroke('M 11 -25 C 29 -28 35 -48 48 -41',1.25,'#fff4bd')
-  stroke('M 8 20 C 29 12 39 52 64 33 C 80 19 73 2 62 4',12,'#160d08')
-  flourish('M 1 27 C 7 3 23 16 39 25 C 48 30 66 27 67 18 C 67 11 58 9 58 16 Q 63 12 63 19 C 61 26 47 21 51 11 C 56 -4 78 -1 78 17 C 77 36 50 45 32 34 Q 11 18 1 27 Z',7)
-  flourish('M 4 31 C 18 26 33 42 45 44 Q 14 40 7 37 Q 14 48 12 54 Z',29)
-  stroke('M 28 23 Q 54 41 65 26',1,'#ffed97')
-  g.restore()
- }
- g.fillStyle='#1c0f07';g.fill(new Path2D('M -14 34 Q 0 26 14 34 Q 0 32 -14 34'))
- ellipse(-4,8,2,1.2,'#302512');ellipse(4,8,2,1.2,'#302512')
- return new T.CanvasTexture(canvas)
-}
-
-// Like the smaller fruit, the guardians are lit directly in the HDR scene.
-// The same shading runs in the reflected camera below the puddles.
-function glaze(flash,peel){
- return new T.ShaderMaterial({
-  side:T.DoubleSide,defines:peel?{MELON:1}:{},
-  uniforms:{flash,damage:{value:0},mask:{value:peel?darumaPaint():null}},
-  vertexShader:`
-   varying vec3 N,P,local,tint;
-   #ifndef MELON
-   attribute vec3 paint;
-   #endif
-   void main(){
-    local=position;
-    N=normalMatrix*normal;
-    P=(modelViewMatrix*vec4(position,1.)).xyz;
-    #ifndef MELON
-    tint=paint;
-    #endif
-    gl_Position=projectionMatrix*vec4(P,1.);
-   }`,
-  fragmentShader:`
-   varying vec3 N,P,local,tint;
-   uniform float flash;
-   uniform sampler2D mask;
-   uniform float damage;
-   float hash(vec2 p){
-    vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-   }
-   void main(){
-    vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.),v=normalize(-P);
-    vec3 base;
-    float wet=.44,cracks=0.;
-    #ifdef MELON
-     vec3 s=normalize(local);
-     float a=atan(s.x,s.z)*11.,y=s.y;
-     float k=a+.32*sin(12.*y+a*.27273)+.21*sin(31.*y)+.13*sin(67.*y+a)+.092*sin(141.*y+a);
-     float stripe=smoothstep(-.18,.31,cos(k)+.21*sin(34.*y)+.17*cos(64.*y-a));
-     base=mix(vec3(.14,.386,.032),vec3(.004,.042,.014),stripe);
-     base*=.93+.15*sin(3.*k+4.*y)+.084*cos(a*11.+23.*y);
-     if(s.z>.0){
-      vec4 paint=texture2D(mask,s.xy*.5+.5);
-      base=mix(base,paint.rgb*paint.rgb,paint.a);
-      wet=.74-.63*paint.a;
-      float seam=abs(s.x+.86*s.y-1.03+.044*abs(sin(13.*y))+.009*sin(60.*y));
-      float seam2=abs(s.x+.63*s.y+.954+.046*abs(cos(9.*y))+.015*cos(40.*y));
-      if(damage>=1.)cracks=1.-smoothstep(.019,.031,seam);
-      if(damage>=2.)cracks=max(cracks,1.-smoothstep(.019,.031,seam2));
-     }
-    #else
-     base=tint;
-    #endif
-    vec2 p=(local.xy+local.z*vec2(.18,-.11))*36.;
-    vec2 q=fract(p)-.5;
-    float b=hash(floor(p));
-    vec2 bead=q-(b-.5)*.44;
-    float drop=(1.-smoothstep(.07,.233,length(bead)))*step(.84,b);
-    n=normalize(n+vec3(bead*drop*3.,0.));
-    float rim=pow(1.-clamp(dot(v,n),0.,1.),2.);
-    vec3 light=normalize(vec3(-.43,.79,.62)),r=reflect(-v,n);
-    float gloss=max(dot(light,r),0.);
-    vec3 col=base*(vec3(.37,.33,.44)+1.13*max(.0,dot(n,light))+.19*rim);
-    col+=rim*(vec3(.13,.35,.69)*max(n.x,0.)+vec3(.95,.39,.07)*max(-n.x,0.));
-    col+=(wet+drop)*vec3(1.,.9,.68)*(2.35*pow(gloss,75.)+.16*pow(gloss,9.));
-    col+=vec3(.38,.65,1.)*wet*(.16*rim+.42*drop+.96*pow(max(0.,dot(r,normalize(vec3(.74,.51,-.32)))),60.));
-    col=mix(col,vec3(4.2,.078,.018),cracks)+vec3(1.5,.65,.21)*flash;
-    gl_FragColor=vec4(col,1.);
-   }`
- })
-}
-
-function melon(root,mat,flash){
+function melon(root,mat,flash,night){
  const group=new T.Group()
  root.add(group)
- const skin=glaze(flash,true)
+ const mask=darumaInk(T),skin=glaze(flash,night,mask.tex)
  group.add(new T.Mesh(new T.SphereGeometry(1,72,44),skin))
  const leaf=sculpture()
  leaf.curl([[0,.95,0],[0,1.12,0],[.14,1.18,.04],[.31,1.12,.04]],.045,jade)
@@ -197,23 +21,55 @@ function melon(root,mat,flash){
   leaf.leaf([[.20,1.15,.02],[.44,1.16-h*.32,.04],[.6,1.18-h,.14],[.69-.37*h,1.14-h,.28]],.126,[0,1,-1],jade,lime)
  }
  group.add(new T.Mesh(leaf.geometry(),mat))
- const diamond=new T.OctahedronGeometry(1)
- const pips=Array.from({length:3},()=>{
-  const m=new T.Mesh(diamond,new T.MeshBasicMaterial())
-  root.add(m)
-  return m
- })
- return {group,skin,pips}
+ return {group,skin,mask}
+}
+
+// A single instanced draw for all overlapping vertebrae. Orient each
+// segment between successive points on the spine, even in a tight turn.
+function spine(root,mat){
+ const s=sculpture()
+ s.oval([0,0,0],[.91,.91,.79],crimson)
+ for(let i=0;i<8;i++){
+  const a=i*PI/4,dx=sin(a),dy=cos(a)
+  s.leaf([[.65*dx,.65*dy,.53],[.92*dx,.92*dy,.12],[.94*dx,.94*dy,-.39],[1.161*dx,1.161*dy,-.79]],
+   .434,[dy,-dx,0],dy<-.25?[1,.305,.065]:rose,lime)
+ }
+ s.leaf([[0,.738,.37],[0,.978,0],[0,1.23,-.49],[0,1.69,-.848]],.29,[1,0,0],crimson,gold)
+ const body=new T.InstancedMesh(s.geometry(),mat,17)
+ body.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ body.frustumCulled=false
+ root.add(body)
+ const node=new T.Object3D(),a=new T.Vector3(),b=new T.Vector3()
+ return (pivot,t,width,scale,preview,dive)=>{
+  body.visible=scale>.006
+  if(!body.visible)return
+  a.copy(pivot)
+  for(let i=0;i<body.count;i++){
+   const k=i+1,f=k/body.count
+   const dx=width*(.327*(sin(k*.41+t*1.63)-sin(t*1.63))+4.11*sin(f*PI*.976))
+   const arc=preview?.511*k:mix(dx,.211*sin(t+k),dive)
+   const y=.59*(sin(k*.537+t*2.3)-sin(t*2.3))+.061*k
+   b.set(pivot.x+arc,pivot.y+y,pivot.z-(preview?.11:.33)*k)
+   node.position.lerpVectors(a,b,.5)
+   node.lookAt(a)
+   const r=.65*scale*(1-.74*f*f)
+   node.scale.set(r,r,.612*a.distanceTo(b)+.636*r)
+   node.updateMatrix()
+   body.setMatrixAt(i,node.matrix)
+   a.copy(b)
+  }
+  body.instanceMatrix.needsUpdate=true
+ }
 }
 
 // Layers of pink bracts fold into the brow, snout and long green crest.
 function pitaya(root,mat,models){
- const head=sculpture()
+ const head=sculpture(),jaw=sculpture(),whiskers=sculpture()
  const cranial=rose.map(n=>n*.84)
  head.oval([0,.05,-.19],[.78,.71,.94],cranial)
  head.oval([0,-.24,.35],[.53,.41,.74],rose)
- head.oval([0,-.54,.76],[.37,.12,.46],crimson)
- head.oval([0,-.50,.79],[.39,.077,.45],ink)
+ jaw.oval([0,-.09,.46],[.37,.12,.46],crimson)
+ jaw.oval([0,-.05,.49],[.39,.077,.45],ink)
  head.oval([0,-.35,.76],[.4,.202,.54],rose)
  head.leaf([[0,-.35,.99],[0,.48,.34],[0,.97,-.4],[0,1.36,-1.09]],.29,[1,0,0])
  for(const a of [-1,1]){
@@ -226,28 +82,37 @@ function pitaya(root,mat,models){
   }
   head.leaf([[a*.12,.12,.74],[a*.28,.62,.49],[a*.48,.84,.23],[a*.61,1.18,-.13]],.151,[1,-.13*a,0],rose,lime)
   // Deep sockets, glowing amber irises and slitted pupils.
-  const roll=.49*a,yaw=.62*a
-  head.oval([a*.442,.025,.548],[.31,.156,.17],ink,roll,yaw)
-  head.oval([a*.478,.027,.625],[.222,.104,.123],[5.2,.94,.021],roll,yaw)
-  head.oval([a*.506,.025,.721],[.034,.105,.034],ink,0,yaw)
-  head.oval([a*.546,.064,.719],[.031,.031,.032],[6,5,2])
+  const yaw=.62*a
   head.leaf([[a*.10,-.12,.84],[a*.42,.241,.73],[a*.69,.445,.36],[a*1.07,.74,.22]],.13,[-a*.86,.55,.24],crimson,rose)
   head.leaf([[a*.18,-.29,.92],[a*.51,-.152,.71],[a*.84,.03,.48],[a*1.22,.37,.01]],.135,[-a*.32,1,-.19],rose,lime)
   head.leaf([[a*.15,-.47,1],[a*.52,-.32,.56],[a*.82,-.21,.35],[a*1.11,-.039,-.41]],.116,[-a*.31,1,-.22],crimson,lime)
   head.oval([a*.184,-.28,1.175],[.096,.078,.129],crimson,0,yaw*.6)
   head.oval([a*.212,-.254,1.268],[.038,.037,.036],ink)
-  head.curl([[a*.26,-.375,1.01],[a*.57,-.34,1.19],[a*.97,-.47,1.06],[a*1.30,-.43,.81],
+  whiskers.curl([[a*.26,-.375,1.01],[a*.57,-.34,1.19],[a*.97,-.47,1.06],[a*1.30,-.43,.81],
    [a*1.57,-.06,.55],[a*1.38,.04,.61],[a*1.39,-.12,.58]],.045,lime)
-  head.curl([[a*.18,-.5,1.11],[a*.42,-.57,.89],[a*.71,-.43,.55],[a*1.06,-.39,.31]],.046,greenGold)
-  head.leaf([[a*.12,-.58,.86],[a*.21,-.71,.8],[a*.19,-.81,.69],[a*.08,-.912,.42]],.114,[1,0,0],rose,lime)
+  whiskers.curl([[a*.18,-.5,1.11],[a*.42,-.57,.89],[a*.71,-.43,.55],[a*1.06,-.39,.31]],.046,greenGold)
+  head.gem([a*.238,-.532,1.102],[.057,.136,.067],[1.6,1.24,.63])
+  jaw.gem([a*.266,.008,.533],[.05,.107,.057],[1.36,1.13,.79])
+  jaw.leaf([[a*.12,-.13,.56],[a*.21,-.26,.5],[a*.19,-.36,.39],[a*.08,-.462,.12]],.114,[1,0,0],rose,lime)
  }
  const skull=new T.Mesh(head.geometry(),mat)
  root.add(skull)
- const body=Array.from({length:13},(_,i)=>{
-  const part=models.make(4,i===0?-1:i===1?1:0)
-  root.add(part)
-  return part
- })
+ const lower=cast(skull,jaw,mat),curl=cast(skull,whiskers,mat)
+ const gaze=eyes(skull,mat,.448,.031,.585,1,[5.2,.94,.021],.62,.49)
+ lower.position.set(0,-.45,.3)
+ const pearl=new T.Mesh(new T.SphereGeometry(1,16,12),new T.MeshBasicMaterial())
+ skull.add(pearl)
+ function animate(e,b){
+  gaze(e)
+  const k=max(e.shout,.32*e.alarm,e.inhale*.84,b.signal>=0?.79:0)
+  lower.rotation.x=.055+.67*k+.04*sin(e.t*4.5)
+  curl.rotation.x=.051*cos(e.t*5.13)-.12*k
+  curl.rotation.z=.038*sin(e.t*3.9)
+  pearl.position.set(0,-.512-.132*k,.995)
+  pearl.scale.setScalar(.161*k*(1+.116*sin(15*e.t)))
+  pearl.material.color.setRGB(6,b.nightmare?.06:2.47,.15)
+ }
+ const body=spine(root,mat)
  const projectile=models.make(4)
  root.add(projectile)
  const lamps=Array.from({length:3},()=>{
@@ -268,7 +133,7 @@ function pitaya(root,mat,models){
   root.add(lamp)
   return {lamp,bulb}
  })
- return {skull,body,projectile,lamps}
+ return {skull,body,projectile,lamps,animate}
 }
 const greenGold=[.91,.67,.062]
 
@@ -336,15 +201,8 @@ function halo(root){
  return circle
 }
 
-export function guardians({scene,camera},models){
- const root=new T.Group(),summer=new T.Group(),sky=new T.Group()
- root.add(summer,sky)
- root.visible=false
- scene.add(root)
- const flash={value:0},mat=glaze(flash,false)
- const {group,skin,pips}=melon(summer,mat,flash)
- const {skull,body,projectile,lamps}=pitaya(sky,mat,models)
- const ring=halo(root),ripple=splash(summer)
+function roadWave(root){
+ const ripple=splash(root)
  const beads=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshBasicMaterial(),132)
  beads.instanceMatrix.setUsage(T.DynamicDrawUsage)
  beads.frustumCulled=false
@@ -354,15 +212,66 @@ export function guardians({scene,camera},models){
   else tone.setRGB(.68,1.28,1.78)
   beads.setColorAt(i,tone)
  }
- summer.add(beads)
- function update(state,player){
+ root.add(beads)
+ return (state,sx,dist,scale)=>{
+  ripple.visible=beads.visible=state.phase==='wave'&&state.move==='wave'
+  if(!ripple.visible)return
+  const p=state.p
+  // The leading crest crosses the player's feet on the gameplay sample.
+  const r=mix(scale*1.09,Math.hypot(sx,dist),p/.72)
+  ripple.position.set(sx,0,-dist)
+  ripple.material.uniforms.radius.value=r
+  ripple.material.uniforms.age.value=p
+  for(let i=0;i<beads.count;i++){
+   const a=i*2.399963
+   const q=(p*3+(i*.234)%1)%1
+   const d=r+.36*sin(i*12)+.29*q
+   bead.position.set(sx+d*sin(a),.035+q*(1-q)*(1.1+1.4*(.5+.5*cos(i*13))+.98*(1-p)),d*cos(a)-dist)
+   const size=.024*(.65+.4*cos(i))*sin(PI*q)*(1-smooth((p-.74)*4))
+   bead.scale.set(size,2.35*size,size)
+   bead.rotation.set(cos(a)*(q-.5),0,-sin(a)*(q-.5))
+   bead.updateMatrix()
+   beads.setMatrixAt(i,bead.matrix)
+  }
+  beads.instanceMatrix.needsUpdate=true
+ }
+}
+
+// Previews use the very same rig as the encounter. Progress follows distance,
+// so stopping on the pass holds the spirit in view without freezing its face.
+function teaser(stats,distance,time){
+ if(!stats||stats.free||stats.dead||stats.shrine)return null
+ const index=stats.defeated+1,gap=index*interval-distance
+ if(!(gap<88&&gap>61))return null
+ return {phase:'preview',age:time,p:(88-gap)/27,kind:guardianAt(index),
+  nightmare:index>guardianKinds.length,maxHp:6,hp:6,stage:1,fury:0,signal:-1,dir:0,move:''}
+}
+export function guardians({scene,camera},models){
+ const root=new T.Group(),sky=new T.Group()
+ root.add(sky)
+ root.visible=false
+ scene.add(root)
+ const flash={value:0},night={value:0},mat=glaze(flash,night)
+ const melonRig=melon(root,mat,flash,night)
+ const dragonRig=pitaya(sky,mat,models)
+ const {skull,body,projectile,lamps}=dragonRig
+ root.add(projectile,...lamps.map(l=>l.lamp))
+ const ring=halo(root),ripple=roadWave(root),attacks=hazards(root,mat,models)
+ const shatter=fragments(root)
+ const rigs={daruma:melonRig}
+ sky.visible=melonRig.group.visible=false
+ let last
+ function update(state,player,clock,stats){
+  if(!state)state=teaser(stats,player.distance,clock)
   root.visible=!!state
   if(!state)return
-  const {kind,hp,phase,p,signal,age:t}=state
+  const {kind,hp,phase,p,signal,age:t,move,dir,fury=0}=state
   const dragon=kind==='dragon',warn=phase==='warn',wave=phase==='wave'
-  const strike=phase==='strike',hit=phase==='hit',win=phase==='win'
+  const strike=phase==='strike',hit=phase==='hit',win=phase==='win',preview=phase==='preview'
   const intro=phase==='intro'?1-smooth(p):0
-  const appear=(1-intro)*(win?1-smooth(p*2.6):1)
+  const lantern=move==='lantern',pain=hit&&state.landed!==false
+  const recoil=pain?sin(PI*p)*(1-p)*1.8:0
+  const appear=preview?smooth(5*p)*smooth((1-p)*5):(1-intro)*(win?1-smooth((p-.19)*2):1)
   const aspect=camera.aspect,view=Math.tan(camera.fov*PI/360)/.75
   const scale=min(1.07,view,view*min(1,aspect/.73))
   const width=min(1,aspect*.97*view)
@@ -370,90 +279,107 @@ export function guardians({scene,camera},models){
   root.position.copy(camera.position);root.position.y=0;root.rotation.y=-turn
   // Keep the guardian in the open lane even if a player arrived on the shoulder.
   const local=point(player.s+4.5,0).sub(root.position)
-  const lane=(local.x*cos(turn)+local.z*sin(turn))
+  const lane=local.x*cos(turn)+local.z*sin(turn)
   const x=lane*(.17+.52*smooth((abs(lane)-.57)/1.75))*min(1,aspect)
-  sky.visible=dragon;summer.visible=!dragon
+  const offset=-player.u
+  const look=expression(state,player.u*.34,.57*player.lift-.4*player.duck)
+  if(last)last.visible=false
+  if(!dragon&&!rigs[kind]){
+   rigs[kind]=court(kind,mat)
+   root.add(rigs[kind].group)
+  }
+  const rig=dragon?dragonRig:rigs[kind]
+  const actor=dragon?skull:rig.group
+  last=dragon?sky:actor;last.visible=true
   ring.visible=strike&&p>=.25&&p<=.88
   ring.material.uniforms.p.value=p
-  flash.value=(hit||win)?(1-smooth(p*4))*.74:0
+  flash.value=((pain||win)?(1-smooth(p*4))*.74:0)+.22*fury
+  night.value=state.nightmare?1:0
+  if(kind==='daruma'){
+   rig.skin.uniforms.damage.value=state.maxHp-hp
+   rig.mask.paint(look,state.nightmare)
+  }else rig.animate(look,state)
+  attacks(state,offset,x,scale)
+  ripple(state,x,4.43,scale)
   if(!dragon){
-   const approach=strike?smooth(p*3.5):hit?1-smooth(p*2):win?1:0
-   const leap=warn?sin(PI*p):0
-   const settle=wave?sin(p*23)*Math.exp(-p*12):0
-   const dist=4.43+3.6*intro-1.48*approach
-   const radius=1.21*scale,stretch=1+.11*leap-.22*settle
-   const base=max(1.53-radius,0)*.34
-   const y=radius*stretch+base+.69*leap+intro*1.63+approach*(1.62-radius-base)
+   const daruma=kind==='daruma'
+   const approach=lantern?0:strike?smooth(p*3.5):hit?1-smooth(p*2):win?1:0
+   const leap=warn&&move==='wave'?sin(PI*p):0
+   const settle=wave&&move==='wave'?sin(p*23)*Math.exp(-p*12):0
+   const radius=scale*(daruma?1.21:kind==='hydra'?.974:kind==='emperor'?1:1.06)
+   const stretch=1+.11*leap-.22*settle-.073*look.inhale+.054*look.lunge
+   const dist=4.43+3.6*intro-1.35*approach+.61*recoil
+   const base=daruma?radius+.33*max(0,1.53-radius):1.51+.081*sin(2.74*t)
+   const y=base+radius*(stretch-1)+.69*leap+intro*1.63+approach*(1.56-base)+.14*fury
    const sx=x*(1-.64*approach)
-   group.position.set(sx,y,-dist)
-   group.scale.set(radius/stretch,radius*stretch,radius)
-   group.scale.multiplyScalar(appear)
-   group.rotation.set(.075*sin(2*t)-.11*leap,-.05*sin(t)-Math.atan2(sx,dist),-.035*cos(t*3)+intro*2.6+(hit?.4*sin(PI*p*2)*(1-p):0))
-   skin.uniforms.damage.value=3-hp
-   for(let i=0;i<3;i++){
-    const m=pips[i],lit=i<hp
-    m.visible=!win&&approach<.1
-    m.position.set(x+(i-1)*.36*scale,1.6+1.52*scale+.04*sin(t*3+i)+.41*leap,-4.1)
-    m.scale.setScalar((lit?.139:.092)*scale*appear)
-    m.rotation.y=t*1.8+i
-    if(lit)m.material.color.setRGB(3.8,1.69,.09)
-    else m.material.color.setRGB(.16,.076,.03)
+   actor.position.set(sx,y,-dist)
+   actor.scale.set(radius/stretch,radius*stretch,radius)
+   actor.scale.multiplyScalar(appear)
+   actor.rotation.set(.075*sin(2*t)-.11*leap-.19*look.shout+.13*look.inhale,
+    -.093*sin(t)-Math.atan2(sx,dist),-.04*cos(t*3)+intro*2.6+recoil*.29+.055*fury*sin(t*34))
+   if(move==='rush'&&(warn||wave)){
+    // A rolling charge passes beside the safe lane, then recoils to centre.
+    const roll=wave?smooth(p/.72):0,back=wave?smooth((p-.72)/.28):0
+    const lock=(warn?smooth(p):1)*(1-back)
+    actor.position.x=mix(x,offset-dir*1.04,lock)
+    actor.position.z=mix(-dist,.07,roll-back)
+    actor.rotation.x+=PI*2*roll
+    actor.scale.multiplyScalar(1-.27*roll*(1-back))
    }
-   if(ring.visible){
-    ring.position.copy(group.position)
-    ring.scale.setScalar(radius*(1.32-.20*p))
+   if(win){
+    actor.position.y+=.79*sin(p*PI*1.65)-2*p*p
+    actor.rotation.z+=2.71*p*p
    }
-   ripple.visible=beads.visible=wave
-   if(wave){
-    // The leading crest crosses the player's feet on the gameplay sample.
-    const r=mix(radius*.9,Math.hypot(sx,dist),p/.72)
-    ripple.position.set(sx,0,-dist)
-    ripple.material.uniforms.radius.value=r
-    ripple.material.uniforms.age.value=p
-    for(let i=0;i<beads.count;i++){
-     const a=i*2.399963
-     const q=(p*3+(i*.234)%1)%1
-     const d=r+.36*sin(i*12)+.29*q
-     bead.position.set(sx+d*sin(a),.035+q*(1-q)*(1.1+1.4*(.5+.5*cos(i*13))+.98*(1-p)),d*cos(a)-dist)
-     const size=.024*(.65+.4*cos(i))*sin(PI*q)*(1-smooth((p-.74)*4))
-     bead.scale.set(size,2.35*size,size)
-     bead.rotation.set(cos(a)*(q-.5),0,-sin(a)*(q-.5))
-     bead.updateMatrix()
-     beads.setMatrixAt(i,bead.matrix)
-    }
-    beads.instanceMatrix.needsUpdate=true
+   if(preview){
+    actor.position.set(width*1.24*sin(TAU*p),3.97+.49*sin(t*2.2),-10.42+1.7*sin(PI*p))
+    actor.rotation.x=.12
+    actor.scale.multiplyScalar(.86)
    }
-   return
+   if(ring.visible&&!lantern){
+    ring.position.copy(actor.position)
+    ring.scale.setScalar(radius*(1.36-.19*p))
+   }
+  }else{
+   const z=4.75+intro*4.2
+   const lift=win?smooth(p)*6:0
+   const faceX=x-width*(1.26+.26*cos(t*1.47)+.42*intro)
+   const faceY=1.6+scale*(.27+.225*sin(2.3*t))+.47*intro+lift
+   skull.position.set(faceX,faceY,-z-.62*recoil)
+   skull.rotation.set(.01+.09*cos(2.3*t)-.21*look.shout,.19+.18*sin(t*1.47),.14*sin(t*.98)+recoil*.36)
+   skull.scale.setScalar(.94*scale*appear)
+   if(preview){
+    skull.position.set(width*(3.6-9*p),4.31+.578*sin(PI*p*2),-9.03+.7*sin(PI*p))
+    skull.rotation.y=-1.22
+   }
+   const fly=move==='flight'&&(warn||wave)
+   const dive=fly&&wave?smooth(p/.72)-smooth((p-.72)/.28):0
+   if(fly){
+    const lock=warn?smooth(p):1-smooth((p-.72)/.28)
+    skull.position.x=mix(faceX,offset-dir*1.18,lock)
+    skull.position.y=mix(faceY,dir?1.67:2.62,lock)+.29*sin(lock*PI)
+    skull.position.z+=dive*4.82
+    skull.rotation.y*=1-lock
+    skull.rotation.z+=.38*lock*dir
+    skull.scale.multiplyScalar(1-.201*dive)
+   }
+   body(skull.position,t,width,scale*appear,preview,dive)
   }
-
-  const z=4.75+intro*4.2
-  const lift=win?smooth(p)*6:0
-  const faceX=x-width*(1.26+.26*cos(t*1.47)+.42*intro)
-  const faceY=1.6+scale*(.27+.225*sin(2.3*t))+.47*intro+lift
-  skull.position.set(faceX,faceY,-z)
-  skull.rotation.set(.01+.09*cos(2.3*t),-.015+.18*sin(t*1.47),.14*sin(t*.98))
-  skull.scale.setScalar(.94*scale*(1-.4*intro)*(1-smooth(lift*.31)))
-  for(let i=0;i<body.length;i++){
-   const segment=body[i],k=i+1
-   const w=1-.047*k
-   const dx=width*(.71*sin(k*.48+t*1.21)+3.98*sin(k*.226))
-   segment.position.set(faceX+dx,faceY+.56*sin(k*.75+t*2.3)+.092*k,-z-.38-.48*k)
-   segment.rotation.set(.28*sin(t+k),i===0?-1.42:i===1?1.58:.34*sin(t+k),i<2?-.29:-1.03+.31*cos(1.4*t+k))
-   segment.scale.setScalar(.665*scale*w*(1-.73*intro)*(1-smooth((p*2.1-.061*k)*(win?1:0))))
-  }
+  shatter(state,actor.position.x,scale)
   lamps.forEach(({lamp,bulb},i)=>{
+   lamp.visible=lantern&&!win
+   if(!lamp.visible)return
    const active=i===signal
    lamp.position.set(x+(i-1)*.71*scale,1.58+1.62*scale+.04*sin(t*2+i),-4.16)
-   lamp.visible=!win
    lamp.rotation.z=.12*sin(2.46*t+i)
    lamp.scale.setScalar(scale*appear*(active?1.30:1))
    if(active)bulb.material.color.setRGB(6,2.82,.28)
    else bulb.material.color.setRGB(.66,.028,.007)
   })
-  projectile.visible=strike
-  if(strike){
+  projectile.visible=lantern&&strike
+  if(projectile.visible){
    const k=1-smooth(p*2.24)
-   projectile.position.set(mix(x*.27,faceX,k),mix(1.60,faceY,k)+.12*sin(PI*p),-mix(1.72,z-.71,(1-p)**1.2))
+   const pos=actor.position
+   projectile.position.set(mix(x*.27,pos.x,k),mix(1.60,pos.y,k)+.12*sin(PI*p),-mix(1.72,-pos.z-.71,(1-p)**1.2))
    projectile.rotation.set(p*4.24,2.5*p,.57)
    projectile.scale.setScalar((.58+.12*sin(PI*p))*scale*smooth(p*5))
    ring.position.copy(projectile.position)

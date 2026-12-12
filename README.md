@@ -1,10 +1,10 @@
-# Fruit Blade 2.1
+# Fruit Blade 3.0
 
-[**Play in your browser →**](https://asv3nd3r.github.io/fruit-blade/?lang=en) · [Controls](#controls) · [Guardians and gifts](#guardians-and-gifts) · [Leaderboard](#leaderboard) · [Development](#development)
+[**Play in your browser →**](https://asv3nd3r.github.io/fruit-blade/?lang=en) · [Controls](#controls) · [Guardians and gifts](#guardians-and-gifts) · [Sakura path](#sakura-path) · [Leaderboard](#leaderboard) · [Development](#development)
 
 I started with a rainy night on a mountain road in Gunma, Japan. Then I wondered what would happen if a watermelon jumped out of the bushes.
 
-Now it guards the pass at **217 meters**.
+Now it guards the pass at **217 meters**. Five more spirits wait farther up the road.
 
 I built this endless first-person arcade game with **GPT-6.3 Astra** and **Three.js**. Play in English or Russian on a phone or computer with WebGL 2.
 
@@ -12,19 +12,22 @@ I built this endless first-person arcade game with **GPT-6.3 Astra** and **Three
 
 ## Your first run
 
+The Blood Moon has woken the orchard spirits. Light all **six lanterns** in one run to bring back the dawn.
+
 Choose **Start run**. Listen for rustling leaves, then tap once when the ring turns gold. One swing can catch several fruit. If you miss, wait for the red arc to fade.
 
 - **Let the purple X pass.** Slicing a cursed fruit costs one of your five health points and breaks your combo.
 - **Watch the road.** Jump over logs, duck under branches and dodge rocks and floods. Jump over the middle of a log for a golden yuzu worth 20% Sakura charge.
-- **Follow the fox.** Cross to its side to regain one health point, then collect the lights for bonus points.
+- **Follow your guide.** Cross to the fox’s side to regain one health point, then weave through three rings of light for 300 points each. The Moon hare follows the same path.
 
-For a quieter trip through rain, cherry blossoms, autumn leaves and snow, choose **Free roam**.
+For a quieter trip through rain, cherry blossoms, autumn leaves and snow, choose **Free roam**. Look up for the night train, then watch for a shuttered village and floating festival lanterns. Beyond the rockfall, the road winds through a tunnel and under a mountain temple gate.
 
 ## Controls
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move and sprint | WASD, hold Shift to sprint | Push the left stick to the edge to sprint |
+| Sidestep in battle | A or D | Move the stick toward the arrow |
 | Look around | Mouse or arrow keys | Drag across the scene |
 | Slice | Left-click or E | Tap the sword |
 | Jump / duck | Space / hold C | Tap ↑ / toggle ↓ |
@@ -40,22 +43,44 @@ For a quieter trip through rain, cherry blossoms, autumn leaves and snow, choose
 
 The title theme plays over rain and distant thunder. If your browser holds back audio, choose **Enable sound** or interact with the menu. Use **Sound** to balance music, effects and ambience.
 
-**Auto** switches from the regular score to Daruma’s taiko, the Pitaya Dragon’s lantern rhythm and the Blood Moon theme. Pick one of the three regular tracks to keep it playing throughout a run instead. The shrine has its own music and each gift has a distinct sound.
+**Auto** alternates between *Crossing* and *Storm* on the road and plays *Lanterns* in Free roam. As each guardian flies over the pass, you hear a few bars of the music that will play during the fight. The Blood Moon and shrine have their own themes. Listen to the Pitaya Dragon’s lanterns for the rhythm of your next two swings.
+
+To loop a single track, pick it in **Sound**. You’ll hear *Daybreak* when the sixth lantern lights. Unlock it in [Sakura path](#sakura-path) to play it throughout a run.
 
 At two health points, listen for a heartbeat. It quickens at one. A rising chime confirms that you’ve recovered health.
 
 ## Guardians and gifts
 
-Every **217 m**, break a guardian’s three seals to pass and regain one health point. The first two victories unlock gifts for this run. Each new run starts with just the Rain Katana.
+Every **217 m** a guardian blocks the pass. You can still sidestep, jump, duck and slow time. Follow the arrow, wait for **Jump!** before leaping, and release C between attacks. On touch, each new attack resets crouch.
 
-| First encounter | How to win | Gift |
+Each fight has **three phases** with two seals apiece. Slice when the gold ring appears to break a seal. Break all six to light a lantern and recover one health point.
+
+| Distance | Guardian | How to get through |
 | --- | --- | --- |
-| **217 m · Daruma** | Jump over the water ring, then slice when the gold ring appears. | **2 · Wind Fan** sends a second gust after a successful cut. |
-| **434 m · Pitaya Dragon** | Watch the lanterns, then tap once for each gold ring. | **3 · Thunder Mallet** breaks two seals in one hit. |
+| 217 m | **Daruma** | Jump the waves, watch for a second crest, duck the tiny watermelons and sidestep the rolling charge. |
+| 434 m | **Pitaya Dragon** | Dodge the flybys, then repeat the lantern rhythm. The middle pair has a longer pause. |
+| 651 m | **Ice Oni** | Switch sides to avoid the ice. Be ready to jump a wave between dodges. |
+| 868 m | **Pineapple Shogun** | Duck high discs and jump low ones. The last phase chains three throws. |
+| 1,085 m | **Grape Hydra** | Follow the arrows as the heads take turns lunging. Duck when a head sweeps across the road. |
+| 1,302 m | **Moon Emperor** | Switch between waves, ice, discs and lunging heads. Save two timed swings for the final lanterns. |
 
-The mallet starts charged. After a hit, land five perfect cuts with the **Rain Katana (1)** to recharge it. Taking two hits with the fan or mallet equipped puts that gift to sleep. Three perfect katana cuts in a row wake it up.
+At **Daybreak**, choose **Finish run** to see your results or **Enter Nightmare** to keep your score, gifts and health. The guardians return in the same order, with an extra attack in each phase. Safe lanes flip on alternate loops and attacks speed up over the next three loops.
 
-Each successful katana swing charges the flower by **5%**, or **10%** for a perfect cut. At five petals, use **Sakura Burst** to freeze the rain and slice every ordinary fruit in the air, or break one guardian seal.
+### Gifts for this run
+
+- **1 · Rain Katana** is yours at the start. Each successful swing charges the flower by **5%**, or **10%** for a perfect cut. At 100%, use **Sakura Burst** to freeze the rain and slice every ordinary fruit in the air, or break one guardian seal.
+- **2 · Wind Fan** unlocks after Daruma. A successful cut sends a second gust that can catch a late fruit.
+- **3 · Thunder Mallet** unlocks after the Pitaya Dragon. A charged hit breaks two seals at once. Land five perfect katana cuts to recharge it.
+
+Taking two hits with the fan or mallet equipped puts that gift to sleep. Three perfect katana cuts in a row wake it up.
+
+## Sakura path
+
+Open the flower counter in the menu to see your **Collection**, **Guardians** and **Badges**. The lanterns show how far you’ve made it in a single run.
+
+Earn **one petal** for every five fruit sliced or seals broken in a run, plus **ten** for each guardian you beat. Each of the six badges pays **five petals** once. You can earn them by beating Daruma, chaining 12 slices, cutting four fruit in a single burst, catching your guide, reaching daybreak and winning your first Nightmare fight.
+
+Spend petals on katana finishes, swing trails, masks, burst colors, the Moon hare or the *Daybreak* track. These choices leave damage, speed and scoring unchanged. Your browser saves your petals, unlocks, badges and lanterns locally. Clearing site data resets this progress.
 
 ## Leaderboard
 
@@ -94,5 +119,5 @@ Created by [@asv3nd3r](https://github.com/asv3nd3r).
 
 - [Three.js](https://threejs.org/) r180 powers the renderer. Its [MIT license](licenses/three.txt) is included in the build.
 - ImageGen produced the panorama and foliage textures. The [original prompts](images.json) are included.
-- [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the original soundtrack, ambience and sound effects. Version 2.1 adds five original themes and 20 effects, bringing the total to eight themes and 53 recorded cues. [Web Audio](audio.js) handles the transitions and mix. The rain comes from [rain.py](rain.py).
+- [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the original soundtrack, ambience and sound effects. Version 3.0 adds five themes and ten effects, bringing the total to 13 themes and 63 recorded cues. [Web Audio](audio.js) handles the transitions and mix. The rain comes from [rain.py](rain.py).
 - [Poly Haven](https://polyhaven.com/license) provided the CC0 textures for [asphalt](https://polyhaven.com/a/worn_asphalt), [stone](https://polyhaven.com/a/mossy_stone_wall), [rock](https://polyhaven.com/a/mossy_rock), [cedar bark](https://polyhaven.com/a/japanese_cedar_bark) and the [forest floor](https://polyhaven.com/a/leaves_forest_ground).

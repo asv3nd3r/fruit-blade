@@ -1,5 +1,7 @@
 import {point,heading} from './world.js'
 
+import {landmarks} from './landmarks.js'
+import {progress} from './progress.js'
 import {tr} from './locale.js'
 import {makeView} from './renderer.js'
 import {Motor,clamp} from './motor.js'
@@ -100,6 +102,9 @@ function status(player,st,control,elapsed,hidden){
 }
 async function launch(){
  const api=await makeView(canvas),audio=new Sound(config)
+ const path=progress()
+ api.style=path.style
+ const places=landmarks(api,name=>audio.event(name))
  const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api)
  const models=makeFruits(api)
  api.player=player
@@ -109,7 +114,7 @@ async function launch(){
  const ai=mission(api,audio,models)
  let mode='menu',elapsed=0,t=0,frameStart=0,hidden=false,redraw=true
  let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,budget=0
- let lastFrame=0
+ let lastFrame=0,dawnSeen=false
  const actions={
   offer(id){
    if(mode!=='shrine')return false
@@ -133,17 +138,25 @@ async function launch(){
   pause(){if(mode==='play')go('pause')},
   start(){
    if(mode==='menu'||mode==='fail')fresh(false)
-   else if(mode==='pause')go('play')
+   else if(mode==='dawn'){
+    ai.stats.nightmare=true
+    ai.stats.dawn=false
+    go('play')
+   }else if(mode==='pause')go('play')
   },
-  alt(){if(mode==='menu')fresh(true);else fresh(false,true)}
+  alt(){
+   if(mode==='menu')fresh(true)
+   else if(mode==='dawn'){ai.stats.done=true;go('fail')}
+   else fresh(false,true)
+  }
  }
  const control=controls(canvas,player,config,actions)
- const menu=menus(control,audio,actions)
- journey=journeyUI(control,actions)
+ const menu=menus(control,audio,actions,path)
+ journey=journeyUI(control,actions,path.style)
  function go(next,freshRun=false){
   mode=next;redraw=true;frameStart=0
   if(mode!=='play'){control.pause();audio.enter(mode)}
-  if(mode==='pause'||mode==='fail')saveBest(ai.stats,player.distance)
+  if(mode==='pause'||mode==='fail'||mode==='dawn')saveBest(ai.stats,player.distance)
   if(next==='shrine'){
    journey.reveal(ai.stats)
    return
@@ -152,7 +165,7 @@ async function launch(){
   if(mode==='play'){control.play();audio.start(ai.stats.free,freshRun)}
  }
  function fresh(free,home=false){
-  player.reset();ai.reset(free)
+  player.reset();ai.reset(free);path.reset();dawnSeen=ai.stats.dawn=false
   elapsed=0;hidden=false;stormStart=-99;stormAt=t+10.83;thunderAt=Infinity
   go(home?'menu':'play',true)
  }
@@ -178,24 +191,31 @@ async function launch(){
    if(!ai.stats.dead){
     elapsed+=realDt
     if(ai.stats.boss){
-     // Hold the checkpoint while still allowing jumps, looking and slow motion.
-     buttons.x=buttons.y=0
+     buttons.y=0
      const b=ai.stats.boss
      if(b.phase==='intro'){
+      buttons.x=0
       const a=heading(player.s)-player.yaw
       player.yaw+=atan2(sin(a),cos(a))*(1-exp(-dt*6))
       player.pitch*=exp(-dt*6)
      }
     }
     // Substeps keep road contacts and jumps stable when the renderer is busy.
-    for(let left=dt;left>1e-6;left-=1/100)player.update(min(.01,left),buttons,movement,elapsed)
+    for(let left=dt;left>1e-6;left-=1/100)player.update(min(.01,left),buttons,movement,elapsed,ai.stats.boss)
    }
   }
   player.pose(t,movement,home)
+  const prior=ai.stats.boss?.phase
   if(home||playing)ai.update(dt,t,player,home)
-  if(playing)audio.update(player,ai.stats)
-  api.sakura.update(ai.stats.burstAge,config)
-  actors.update(home?null:ai.stats.boss,player,t)
+  if(playing){
+   const phase=ai.stats.boss?.phase
+   if(phase!==prior&&['intro','strike','win','warn'].includes(phase))control.releaseDuck()
+   path.update(ai.stats)
+   audio.update(player,ai.stats)
+  }
+  places.update(player,t,ai.stats,home,config.motion)
+  api.sakura.update(ai.stats.burstAge,config,path.style.burst)
+  actors.update(home?null:ai.stats.boss,player,t,home?null:ai.stats)
   if(ai.stats.cursed)api.curse.animate(t)
   if(!home){
    if(playing&&buttons.slash&&ai.swing(player))control.swung()
@@ -207,6 +227,10 @@ async function launch(){
    status(player,st,control,elapsed,hidden)
    if(st.done)go('fail')
    else if(st.shrine)go('shrine')
+   else if(!dawnSeen&&!st.boss&&st.defeated===6){
+    dawnSeen=st.dawn=true
+    go('dawn')
+   }
   }
  }
  function loop(ms){
@@ -227,7 +251,7 @@ async function launch(){
  window.addEventListener('resize',()=>redraw=true)
  document.addEventListener('visibilitychange',()=>{frameStart=0;audio.visibility()})
  actions.quality();fresh(false,true);tick(0)
- if(DEV)window.lab={point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
+ if(DEV)window.lab={path,places,point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
  window.ready=true
  $('load').style.opacity=0;setTimeout(()=>$('load').remove(),520)
  requestAnimationFrame(loop)

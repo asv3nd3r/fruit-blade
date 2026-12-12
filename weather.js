@@ -162,6 +162,7 @@ export const finish=common+`
 varying vec2 U;
 uniform sampler2D frame,depth,vol,bloom1,bloom2,bloom3,bloom4;
 uniform vec4 sakura,cuts[5];
+uniform float epilogue;
 uniform vec2 px;
 uniform mat4 inv;
 uniform vec3 viewEye;
@@ -208,7 +209,7 @@ vec3 blossom(vec3 col,vec2 ratio,float t,float r){
  float impact=exp(-abs(t-.022)*16.);
  vec3 dusk=vec3(.18,.23,.40)*dot(col,vec3(.28,.61,.11));
  col=mix(col,dusk,wind*(.53+.21*smoothstep(.12,.65,r)));
- col+=vec3(.26,.012,.105)*wind*smoothstep(.2,.85,r);
+ col+=mix(vec3(.26,.012,.105),vec3(.25,.108,.01),sakura.w)*wind*smoothstep(.2,.85,r);
  float f=0.,mist=0.;
  for(int i=0;i<5;i++){
   vec4 cut=cuts[i];
@@ -226,8 +227,8 @@ vec3 blossom(vec3 col,vec2 ratio,float t,float r){
   mist+=reach*(.5*exp(-path*66.)+.11*exp(-path*16.))+.83*spark;
  }
  float wave=exp(-abs(r-.024-max(0.,t)*2.8)*24.)*smoothstep(-.04,.04,t)*(1.-smoothstep(.12,.37,t));
- col+=vec3(1.,.10,.46)*mist+vec3(1.,.83,.81)*f;
- col+=vec3(1.,.31,.57)*(.43*wave*sakura.y+.17*impact*sakura.z);
+ col+=mix(vec3(1.,.10,.46),vec3(1.,.56,.02),sakura.w)*mist+vec3(1.,.83,.81)*f;
+ col+=mix(vec3(1.,.31,.57),vec3(1.,.71,.12),sakura.w)*(.43*wave*sakura.y+.17*impact*sakura.z);
  return col;
 }
 void main(){
@@ -251,6 +252,17 @@ void main(){
  col=pow(max(vec3(.00001),col),vec3(.483,.474,.455));
  col=mix(col,col*vec3(.88,1.,1.12)+vec3(.036,.062,.078),climate.x*.84);
  col=mix(col,col*vec3(1.17,.72,.81)+vec3(.32,.018,.044)*smoothstep(.17,1.1,r),climate.y);
+ // Let the far bank catch the sunrise and leave the foreground legible.
+ if(epilogue!=0.){
+  float valley=smoothstep(3.,34.,length(center-viewEye));
+  if(epilogue>0.){
+   float haze=exp(-2.8*abs(normalize(center-viewEye).y-.12));
+   col=col*vec3(1.09,1.035,.91)+vec3(.096,.043,.022);
+   col=mix(col,vec3(1.,.69,.44),valley*(.35+.43*haze));
+  }else{
+   col=col*vec3(1.055,.89,1.025)+vec3(.081,.008,.072)*(.15+valley+.62*r);
+  }
+ }
  if(st>-.43&&st<.37)col=blossom(col,ratio,st,r);
  col+=vec3(.001,.003,.007);
  float grain=hash3(gl_FragCoord.xy+mod(time,16.)*51.).x-.5;

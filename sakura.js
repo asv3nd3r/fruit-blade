@@ -26,14 +26,17 @@ function petal(){
 export function sakuraEffect(scene,camera,G){
  const params=G.sakura.value,lines=G.cuts.value
  const mat=new T.ShaderMaterial({
+  uniforms:{sakura:G.sakura},
   side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false,
   vertexShader:`
+   uniform vec4 sakura;
    varying vec3 tint;
    void main(){
     vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
     vec3 n=normalize(mat3(modelViewMatrix*instanceMatrix)*vec3(-position.x*.48,-position.y*.31,1.));
     float light=.64+.65*abs(dot(n,normalize(vec3(.24,.74,.64))));
     tint=mix(instanceColor,vec3(2.1,1.08,1.28),smoothstep(.28,1.,uv.y)*.66)*light;
+    if(sakura.w>.5)tint=vec3(tint.r,tint.r*.55+.2,tint.g*.34);
     tint+=vec3(.42,.24,.29)*pow(1.-abs(n.z),3.);
     gl_Position=projectionMatrix*p;
    }`,
@@ -69,9 +72,9 @@ export function sakuraEffect(scene,camera,G){
     .applyQuaternion(camera.quaternion)
   })
  }
- function update(age,config){
+ function update(age,config,style){
   const s=age-impactAt
-  params.set(age<0?-2:s,+config.motion,+config.lightning,0)
+  params.set(age<0?-2:s,+config.motion,+config.lightning,+(style==='sun'))
   mesh.visible=age>=0&&s<1.1
   G.streak.value=age<0?.018:.006+.012*smooth(s/.23)
   if(!mesh.visible)return
@@ -79,7 +82,7 @@ export function sakuraEffect(scene,camera,G){
   // the player looks away, the aspect changes, or several targets overlap.
   if(s<.26){
    lines.forEach((line,i)=>{
-    const a=angles[i],offset=i<anchors.length?0:(i%2?-.14:.15)
+    const a=angles[i]+params.w*.72,offset=i<anchors.length?0:(i%2?-.14:.15)
     pos.copy(anchors[i%anchors.length]).project(camera)
     if(pos.z>1||pos.z<0)pos.set(0,0,0)
     line.set(.5+.33*Math.tanh(pos.x*1.47),.5+.32*Math.tanh(pos.y*1.49)+offset,Math.cos(a),Math.sin(a))

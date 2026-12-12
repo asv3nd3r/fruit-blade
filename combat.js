@@ -139,7 +139,9 @@ export function mission(api,audio,models=makeFruits(api),roll=null){
  let random,moonAt
  const range=(a,b)=>a+(b-a)*random()
  const scatter=(a,b)=>a+(b-a)*Math.random()
- const juice=spray(scene,colors,scatter)
+ // The later guardians dissolve into fragments of their own material.
+ const spiritColors={oni:colors.length,shogun:colors.length+1,hydra:colors.length+2,emperor:colors.length+3}
+ const juice=spray(scene,[...colors,0x52deff,0xffbf23,0x9d41ef,0xff2843],scatter)
  const menuFruit=showcase(camera,scene,make,juice)
  const pool=Array.from({length:count*3},()=>[])
  const light=G?.emberA?.value
@@ -185,11 +187,11 @@ export function mission(api,audio,models=makeFruits(api),roll=null){
   }
  }
  function celebrate(b){
-  const count=b.hp?1:8
-  for(let i=0;i<count;i++){
+  const sprays=b.hp?1:8
+  for(let i=0;i<sprays;i++){
    const pos=V((Math.random()-.5)*2,.24+Math.random()*.92,-3.3).applyQuaternion(camera.quaternion).add(camera.position)
-   const f={root:{position:pos},dist:3.3,id:b.kind==='dragon'?4:0,radius:i?.22:.53}
-   if(!b.hp&&i<4)split(f,api.player||{vel:V(),dir:V()},true,true)
+   const f={root:{position:pos},dist:3.3,id:spiritColors[b.kind]??(b.kind==='dragon'?4:0),radius:i?.22:.53}
+   if(!b.hp&&i<4&&f.id<count)split(f,api.player||{vel:V(),dir:V()},true,true)
    else juice.burst(f,camera.quaternion,scatter(-1,1),drive.set(0,0,0))
   }
   stats.flash=.23
@@ -218,7 +220,7 @@ export function mission(api,audio,models=makeFruits(api),roll=null){
   random=roll||dailyRoute(day)
   curseAt=10+Math.floor(random()*4)
   moonAt=interval*2+19+Math.floor(random()*10)
-  Object.assign(stats,{day,story:!free,boss:null,defeated:0,shrine:false,item:1,unlocked:1,bolt:5,
+  Object.assign(stats,{day,story:!free,nightmare:false,dawn:false,boss:null,defeated:0,shrine:false,item:1,unlocked:1,bolt:5,
    wear:[0,0,0,0],restore:0,moon:0,season:0,trail:'',now:false,notice:0,toast:'',cursed:false})
   Object.assign(stats,{free,phase:-1,recovery:0,kills:0,score:0,combo:0,bestCombo:0,comboTime:0,
    charge:0,burstAge:-1,burstCount:0,burstPoints:0,emptyCue:0,readyCue:0,

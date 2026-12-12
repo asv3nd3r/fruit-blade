@@ -290,7 +290,60 @@ function kitsune(group,m){
  }
 }
 
-function scenery({scene,world}){
+function moonHare(group,m){
+ const body=batch(group)
+ const head=new T.Group(),eyes=new T.Group()
+ const face=batch(head),gaze=batch(eyes),ears=[]
+ head.position.set(0,.572,.073)
+ eyes.position.set(0,.007,.173)
+ group.add(head);head.add(eyes)
+ // A white hare in a vermilion shrine bib. Its crescent, ear linings
+ // and bright eye reflections stay legible against the night road.
+ body.ell(m.snow,0,.28,-.055,.196,.222,.21,0,14)
+ body.ell(m.snow,0,.266,-.274,.095,.098,.095)
+ body.ell(m.red,0,.406,.02,.221,.067,.204)
+ body.ell(m.red,0,.327,.146,.116,.118,.035)
+ body.ell(m.gold,0,.305,.181,.048,.046,.033)
+ body.ell(m.ink,0,.301,.211,.038,.005,.004)
+ body.ell(m.glow,-.013,.325,.207,.01,.009,.006)
+ face.ell(m.snow,0,0,0,.241,.211,.196,0,18)
+ face.ell(m.ink,0,-.027,.206,.022,.014,.012)
+ face.add(new T.TorusGeometry(.043,.011,7,19,PI*1.41)
+  .rotateZ(.81*PI).rotateX(-.6).translate(0,.111,.168),m.glow)
+ for(const side of [-1,1]){
+  body.ell(m.snow,.143*side,.152,-.056,.112,.141,.155)
+  body.ell(m.snow,.149*side,.052,.05,.078,.051,.138,-side*.1)
+  body.ell(m.snow,.142*side,.287,.132,.048,.105,.05,-side*.29)
+  face.ell(m.snow,.033*side,-.05,.178,.049,.035,.028)
+  face.ell(m.rose,.149*side,-.04,.148,.044,.017,.007,side*.16)
+  gaze.ell(m.ink,.107*side,0,0,.029,.04,.017)
+  gaze.ell(m.snow,.107*side-.006,.015,.015,.009,.012,.005)
+  const ear=new T.Group(),part=batch(ear)
+  ear.position.set(.096*side,.151,-.025)
+  head.add(ear);ears.push(ear)
+  part.ell(m.snow,0,.15,0,.071,.208,.046,0,13)
+  part.ell(m.rose,0,.16,.031,.044,.164,.019,0,13)
+  part.finish()
+ }
+ body.finish();face.finish();gaze.finish()
+ return (t,travel,side)=>{
+  // Link the bound to distance. Pausing on a waypoint stops the hop,
+  // while breathing, blinks and independent ear flicks continue.
+  const arc=PI*((travel/2.05)%1),hop=sin(arc)**2
+  group.position.y=.37*hop
+  group.rotation.x=.14*sin(2*arc)
+  group.scale.y=1+.052*hop+.014*sin(t*3.7)
+  head.rotation.z=side*(.087+.054*sin(t*2.4))
+  eyes.scale.y=1-.94*max(0,cos(2.21*t))**105
+  ears.forEach((ear,i)=>{
+   ear.rotation.z=(1-2*i)*(.28+.054*sin(4*t+i)+.24*max(0,sin(t*1.69+3*i))**14)
+   ear.rotation.x=-.09+.082*cos(3*t+i)-.36*hop
+  })
+ }
+}
+
+function scenery(api){
+ const {scene,world}=api
  const root=new T.Group(),fruit=new T.Group()
  const {solid}=world
  const m={
@@ -300,6 +353,8 @@ function scenery({scene,world}){
   red:solid([.94,.023,.014],.31,.28,'',null,.25),
   white:solid([1,.92,.77],.38,.31,'',null,.33),
   cream:solid([1,.84,.65],.3,.17,'',null,.88),
+  snow:solid([.85,.91,1],.34,.18,'',null,.82),
+  rose:solid([1,.15,.26],.32,.11,'',null,.64),
   ink:solid([.02,.018,.024],.32,.34),
   gold:solid([1,.46,.046],.22,.69,'',null,.68),
   glow:solid([1,.39,.032],.32,.1,'',null,6),
@@ -312,7 +367,12 @@ function scenery({scene,world}){
  rocks(models.rocks,m)
  flood(models.water,world)
  citrus(fruit,world,m)
- const swish=kitsune(models.fox,m)
+ // The guide is cosmetic. Both companions use the same UTC checkpoints,
+ // collision test and reward path, including when switched mid-run.
+ const foxGuide=new T.Group(),hareGuide=new T.Group()
+ foxGuide.name='kitsune';hareGuide.name='moon-hare'
+ models.fox.add(foxGuide,hareGuide)
+ const swish=kitsune(foxGuide,m),hop=moonHare(hareGuide,m)
  models.jump.add(fruit)
  const shadowMat=world.material(`
  varying vec2 st;
@@ -374,15 +434,22 @@ function scenery({scene,world}){
   }else if(fox){
    dots.position.set(0,0,0);dots.rotation.y=0
    const travel=secret?min(25,max(0,-gap+4*(1-Math.exp(gap*.92)))):0
+   const hare=api.style?.friend==='hare'
    const u=foxLane(travel,side),bounce=abs(sin(8*t))
    const p=point(s+travel,u)
-   model.position.copy(p);model.position.y=secret?.32*bounce:.025*sin(4*t)+.035
+   model.position.copy(p)
    model.rotation.y=-heading(s+travel)-side*.19*sin(2*t)
-   swish(t)
+   hareGuide.visible=hare;foxGuide.visible=!hare
+   if(hare)hop(t,travel,side)
+   else{
+    model.position.y=secret?.32*bounce:.025*sin(4*t)+.035
+    swish(t)
+   }
    shadow.scale.set(1.36,1,1.58)
    shadow.position.copy(p);shadow.position.y=.01
    shadow.rotation.y=-heading(s+travel)
-   dots.material.color.setRGB(3,6,8)
+   if(hare)dots.material.color.setRGB(6.5,3.45,9)
+   else dots.material.color.setRGB(3,6,8)
    const taps=secret?72:12
    for(let i=0;i<=taps;i++){
     const q=secret?i*22/72:i/4-3

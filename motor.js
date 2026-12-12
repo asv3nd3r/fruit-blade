@@ -41,7 +41,7 @@ export class Motor{
   this.u=clamp(p.clone().sub(point(s)).dot(right(s)),lo,2.015+shoulder(s))
   p.copy(point(s,this.u))
  }
- update(dt,input,motion,elapsed){
+ update(dt,input,motion,elapsed,arena){
   let {x,y,crouch,run,focus}=input
   const norm=Math.max(1,Math.hypot(x,y));x/=norm;y/=norm
   const canRun=run&&!crouch&&!focus&&(x*x+y*y)>.05
@@ -55,7 +55,15 @@ export class Motor{
   this.vel.z=approach(this.vel.z,speed*dz,friction,dt)
   this.roll=approach(this.roll,-.012*x,9,dt)
   const old=this.ground.clone(), oldS=this.s
-  this.ground.addScaledVector(this.vel,dt);this.collide()
+  if(arena){
+   // The arena is one road cross-section. A/D always points to the safe lane,
+   // even when looking over a shoulder. No extra metres are awarded here.
+   if(arena.phase==='intro')this.u=approach(this.u,0,6,dt)
+   else this.u=clamp(this.u+speed*x*dt,-1.55,1.55)
+   this.ground.copy(point(this.s,this.u))
+  }else{
+   this.ground.addScaledVector(this.vel,dt);this.collide()
+  }
   if(this.settings.follow && y>0){
    this.yaw+=heading(this.s)-heading(oldS)
   }

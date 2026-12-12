@@ -29,7 +29,7 @@ export async function makeView(canvas){
  const vol=rt(false),chain=Array.from({length:6},()=>rt(false))
  const volume=screen('#define VOLUMETRIC_STEPS 12\n'+volumeFS)
  const levels=chain.map((t,i)=>screen(downFS,{src:i===0?frame.texture:chain[i-1].texture,first:+(i===0),stepUV:new T.Vector2()}))
- const grade=screen(finish,{vol:vol.texture,bloom1:chain[1].texture,bloom2:chain[2].texture,bloom3:chain[3].texture,bloom4:chain[5].texture})
+ const grade=screen(finish,{epilogue:0,vol:vol.texture,bloom1:chain[1].texture,bloom2:chain[2].texture,bloom3:chain[3].texture,bloom4:chain[5].texture})
  const flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
  let pixels=1690000
  function fit(limit=pixels){
@@ -81,6 +81,9 @@ export async function makeView(canvas){
   const i=Math.floor(stretch/217)%4,mix=T.MathUtils.smoothstep(stretch%217,0,30)
   const weight=n=>i===n?mix:(i+3)%4===n?1-mix:0
   const moon=stats.moon||0
+  // The sixth seal is counted before the Emperor's victory animation ends.
+  // Change the palette only once the player chooses to continue at dawn.
+  grade.material.uniforms.epilogue.value=menu?0:stats.dawn?1:stats.nightmare?-1:0
   G.season.value.set(weight(2),weight(1))
   G.climate.value.set(weight(3),T.MathUtils.smoothstep(Math.min(moon,15-moon),0,1.15))
   const alpha=((player.s-14)%24+24)%24
@@ -102,7 +105,7 @@ export async function makeView(canvas){
   rainMeshes.follow(player.s,G.climate.value.x)
   for(const r of rainMeshes)r.visible=false
   reflect()
-  for(const r of rainMeshes)r.visible=true
+  for(const r of rainMeshes)r.visible=!world.sheltered
   renderer.setRenderTarget(frame);renderer.clear()
   if(!menu)renderer.render(handScene,camera)
   renderer.render(scene,camera)

@@ -140,7 +140,7 @@ export function controls(canvas,player,settings,actions){
   if(hor||ver)player.look(hor,ver,dt*(input.focus?1.24:1.92))
   return input
  }
- return {read,touch,select(id){if(active)selection=id},get locked(){return locked},swung(){queue=0},
+ return {read,touch,releaseDuck(){duck=false;$('duck').classList.remove('held')},select(id){if(active)selection=id},get locked(){return locked},swung(){queue=0},
   play(){release();active=true;canvas.focus({preventScroll:true});capture()},
   pause(){active=false;release();if(document.pointerLockElement===canvas)document.exitPointerLock?.();locked=false}
  }

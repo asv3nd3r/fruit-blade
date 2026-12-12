@@ -492,6 +492,134 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
  #checkpoint{gap:1px}#bossSign{font-size:17px}
  #cue{font-size:14px}
 }
+/* Path of Sakura */
+#wardrobe{gap:.43em;font-size:15px;font-weight:650}
+#wardrobe svg,.objects small svg,#collection li svg{color:#ffa3b5}
+#wardrobe:disabled{color:var(--sun)}
+#lanternLine{display:flex;gap:1.4em;color:#d3dde3;margin:1.7vh 0 -.9vh}
+#lanternLine>svg{width:clamp(190px,19vw,315px);height:auto;overflow:visible;stroke-width:1.5}
+#lanternLine small,#earned{font:600 13px var(--mono);color:var(--sun)}
+#earned{margin-top:1.5vh;color:#ffb6bf}
+.lantern{color:#d2dfee;opacity:.69}
+.lantern.on{color:#ffdd89;opacity:1;filter:drop-shadow(0 0 4px #ff7527);animation:swing 4s infinite alternate ease-in-out}
+.lantern.on rect{fill:#ff5820;fill-opacity:.86}
+@keyframes swing{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){.lantern.on{animation:none}}
+#menu:has(#collection:not([hidden])){background:linear-gradient(90deg,#010a13f7,#021121ca 48%,#02091746 80%)}
+#panel:has(#collection:not([hidden])){width:min(640px,100%);min-height:0}
+#collection{padding:6px;--gold:#ffcf7c}
+#collection button{justify-content:center;transition:color .15s}
+#collection button[aria-pressed=true]{color:var(--gold)}
+.pathTabs,.pathSlots,.objects{display:flex;align-items:stretch;flex-wrap:wrap}
+.pathTabs{gap:5%;margin:1.6vh 0;border-bottom:1px solid #b4c4d53d}
+.pathTabs button{font-weight:650;padding:9px 0;font-size:clamp(14px,1.16vw,20px);border-bottom:2px solid transparent}
+.pathTabs button[aria-pressed=true]{border-color:var(--gold)}
+.pathSlots{gap:0 4%}
+.pathSlots button{font-size:15px;color:#c6cdd4;padding:9px 0}
+.objects{margin:2vh 0 2.7vh;gap:2%;flex-wrap:nowrap}
+.objects button{flex-direction:column;flex:0 0 32%;padding:10px 0 16px;gap:9px;position:relative}
+.objects button:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 68% 65% at 50% 42%,#cb79333b,transparent);opacity:0}
+.objects button:hover:before,.objects button[aria-pressed=true]:before{opacity:1}
+.objects button>svg{width:min(12vh,18vw);height:min(12vh,18vw);filter:drop-shadow(0 4px 15px #2786b56b)}
+.objects b{font-size:clamp(13px,1.3vw,19px);letter-spacing:-.02em}
+.objects small,#collection li b{display:flex;gap:.3em;align-items:center;font:600 14px var(--mono)}
+.objects button:disabled:not([aria-pressed=true]){color:#b7c2ce}
+.objects button:disabled{cursor:default}
+.objects small{min-height:25px}
+.objects button:enabled small{color:var(--gold);border-bottom:1px solid}
+#collection p{font-size:15px;max-width:36em;color:#e3e7ec}
+#collection .keep{display:block;color:#b0bfc9;margin-top:8px;font-size:13px}
+#collection ol{list-style:none;padding:0}
+#collection li{display:flex;align-items:center;gap:11px;font-size:clamp(14px,1.25vw,19px);padding:clamp(6px,1.05vh,14px) 0;border-bottom:1px solid #fff2}
+#collection li span{font-size:18px}
+#collection .earned,#collection li b{color:var(--gold)}
+#collection li b{margin-left:auto;white-space:nowrap}
+#menu.dawn{background:linear-gradient(90deg,#070914da,transparent 83%)}
+#menu.dawn #state{color:#ffdda2}
+#menu.dawn #copy{max-width:26em}
+#bossDistance,#bossSign,#seals{max-width:92vw;text-align:center}
+@media(max-width:1030px){#wardrobe span{display:none}}
+@media(max-width:760px){
+ #panel:has(#collection:not([hidden]))>.row{background:#04111cf7}
+ #menu:has(#collection:not([hidden])){background:linear-gradient(0deg,#010915f2,#020914cd)}
+ .pathSlots{gap:0 5%}.pathSlots button{font-size:14px}
+ .objects button{gap:4px}.objects b{min-height:2.8em;display:flex;align-items:center}
+ .objects small{font-size:12px}
+ #collection p{font-size:14px}
+ #menu.dawn #copy{max-width:87vw}
+ #bossDistance{font-size:10px;letter-spacing:.055em}
+ #cue{font-size:clamp(12px,3.65vw,16px);max-width:92vw}
+}
+@media(max-width:550px){
+ .meta .jp{display:none}header .row{gap:3px}#wardrobe{font-size:13px}
+ #lanternLine{margin:1.4vh 0 -.6vh}#lanternLine>svg{width:min(49vw,200px)}
+ #menu.dawn #actions{flex-wrap:wrap;gap:6px 14px}
+ #menu.dawn #state{font-size:clamp(29px,9vw,44px)}
+ #checkpoint{top:max(123px,16vh)}
+}
+@media(max-width:365px){#full{display:none}.meta svg{width:32px}#collection{padding:3px}.pathTabs{gap:3%}}
+@media(max-height:620px){
+ #menu:has(#collection:not([hidden])) footer{display:none}
+ #panel:has(#collection:not([hidden])){max-height:calc(100dvh - 70px)}
+ #lanternLine{margin:.7vh 0}#lanternLine>svg{width:139px}
+ #lanternLine small{font-size:11px}
+ #lanternLine~#actions{margin-top:2vh}
+ #earned{font-size:11px}#bossSign{font-size:clamp(13px,2.3vw,17px)}
+ #seals{font-size:13px}#bossDistance{font-size:10px;letter-spacing:.03em}
+ #menu.dawn #state{font-size:32px}
+ #menu.dawn #actions{flex-wrap:wrap}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #menu.dawn #copy{max-width:74vw;font-size:13px}
+ #menu.dawn #record{display:none}
+ #menu.dawn #state{margin:6px 0}
+ #menu:not(.shade) #lanternLine{position:fixed;left:auto;right:7vw;bottom:14vh;filter:drop-shadow(0 2px 3px #000)}
+}
+#collection button:focus-visible{outline-offset:1px}
+#collection .objects b{font-weight:700}
+#collection .objects button:disabled:not([aria-pressed=true]){cursor:default}
+#collection .objects button:enabled small{border-bottom-color:#ffca5480}
+#panel:has(#collection:not([hidden]))>.row{background:transparent}
+#menu.dawn{background:linear-gradient(90deg,#070914da,transparent 83%),linear-gradient(180deg,#05081291,transparent 22%)}
+@media(max-width:600px){
+ #panel:has(#collection:not([hidden])) h2{font-size:clamp(23px,7vw,32px);line-height:1.15;white-space:nowrap}
+ #panel:has(#collection:not([hidden]))>.row{gap:9px}
+ #collection .pathSlots{display:grid;grid-template-columns:repeat(3,1fr)}
+ #collection .pathSlots button{justify-content:flex-start}
+ #collection .pathTabs{justify-content:space-between;gap:0}
+ #collection li{gap:6px}
+ #collection .objects small{font-size:11px}
+ #menu.dawn #record{display:none}
+ #menu.dawn{overflow-y:auto;touch-action:pan-y}
+}
+@media(max-height:665px){
+ #panel:has(#collection:not([hidden]))>.row{background:#09131eeb}
+ #menu:has(#collection:not([hidden])){background:linear-gradient(90deg,#010a13fa,#001225d6)}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #menu.dawn #lanternLine{display:none}
+ #menu.dawn #actions{flex-direction:row;align-items:center}
+}
+@media(max-width:374px){
+ body.touch #vitals{left:4.3vw;gap:6px}
+ body.touch #cells i{width:14px}
+ #shieldText{font-size:9px;letter-spacing:.06em}
+ body.touch #relics{gap:2px}
+ body.touch #relics button{width:38px;height:39px}
+ #checkpoint{top:max(112px,16vh)}
+ #chain{top:19vh;font-size:14px}
+ #moon{top:24vh}
+ #menu.dawn #copy{font-size:13px;max-width:78vw}
+}
+@media(max-height:700px) and (orientation:portrait){
+ #chain{top:112px}
+ #moon{top:140px}
+}
+@media(max-height:460px){
+ #menu:not(.shade) main{animation:none}
+ #menu:not(.shade) #lanternLine{bottom:12vh}
+ #menu.dawn #actions{margin:5px 0}
+}
 </style>
 </head>
 <body>
@@ -503,6 +631,7 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
  <header>
   <div class="meta" aria-label="Rainy pass"><svg viewBox="0 0 51 32" aria-hidden="true"><path d="M2 27 17 6l7 10L34 2l15 25H2ZM16 27l9-12m4-6 4 3 4-2 4 4M13 12l4 2 3-3"/></svg><span class="jp" lang="ja">雨の峠</span></div>
   <div class="row">
+   <button id="wardrobe" aria-controls="collection"></button>
    <button id="rankingButton" aria-label="Leaderboard" aria-controls="leaders" hidden><svg aria-hidden="true"><use href="#cup"/></svg><span>Leaderboard</span></button>
    <button id="language" aria-label="Язык / Language">EN</button>
    <button id="speaker" aria-label="Audio" aria-pressed="true" title="Audio · M"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="m16 9 6 6m-6 0 6-6"/></svg><span aria-hidden="true">Enable sound</span></button>
@@ -514,6 +643,8 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
   <h1 id="title">Fruit<span>Blade</span></h1>
   <h2 id="state" hidden></h2>
   <p id="copy"></p>
+  <button id="lanternLine" aria-controls="collection"></button>
+  <div id="earned" hidden></div>
   <div id="record" hidden></div>
   <div id="postRun" hidden>
    <form id="scoreForm" novalidate>
@@ -555,6 +686,7 @@ body.touch #relics:not([hidden])~#note{bottom:2vh}
    </div>
    <button id="retryBoard" class="secondary" hidden>Try again</button>
   </div>
+  <div id="collection" hidden></div>
   <div id="keys" hidden></div>
   <div id="prefs" hidden>
    <label class="item">Field of view <span class="angleRow"><output id="angle" for="fov">74°</output><input type="range" min="50" max="105" value="74" id="fov" aria-label="Field of view"></span></label>

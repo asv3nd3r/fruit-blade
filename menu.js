@@ -1,3 +1,4 @@
+import {collection} from './collection.js'
 import {tr,toggleLanguage} from './locale.js'
 import {trackModes} from './score.js'
 import {leaderboard} from './leaderboard.js'
@@ -45,7 +46,12 @@ function keys(touch){
   [tr('Пауза','Pause'),tr('Esc или P','Esc or P')]
  ]
 }
-export function menus(control,audio,actions){
+export function menus(control,audio,actions,path){
+ const available=()=>trackModes.filter(k=>k!=='daybreak'||path.owns(k))
+ if(!available().includes(config.track))config.track='auto'
+ const gallery=collection(path,audio,()=>{sheet('collection');$('panelTitle').focus({preventScroll:true})},id=>{
+  config.track=id;syncSound()
+ },()=>config.track)
  let nested=false,previewId=0
  const board=leaderboard(()=>sheet('leaders'),()=>{back();actions.start()})
  function stopPreview(){
@@ -70,7 +76,10 @@ export function menus(control,audio,actions){
   nested=fromSettings
   const shown=!!active
   $('front').hidden=shown;$('panel').hidden=!shown
-  $('panelTitle').textContent=active==='keys'?tr('Управление','Controls'):active==='mix'?tr('Звук','Sound'):active==='leaders'?tr('Рейтинг','Leaderboard'):tr('Настройки','Settings')
+  $('panelTitle').textContent=active==='collection'?tr('Путь сакуры','Sakura path'):active==='keys'?tr('Управление','Controls'):active==='mix'?tr('Звук','Sound'):active==='leaders'?tr('Рейтинг','Leaderboard'):tr('Настройки','Settings')
+  $('collection').hidden=active!=='collection'
+  $('wardrobe').disabled=active==='collection'
+  if(active==='collection')gallery.render()
   board.panel(active==='leaders')
   $('keys').hidden=active!=='keys';$('prefs').hidden=active!=='prefs'
   $('mix').hidden=active!=='mix';$('soundButton').disabled=active==='mix'
@@ -81,8 +90,10 @@ export function menus(control,audio,actions){
  }
  function back(){
   if($('panel').hidden)return false
+  const fromCollection=!$('collection').hidden
   const returnToBoard=!$('leaders').hidden
   sheet(nested?'prefs':null)
+  if(fromCollection)$('wardrobe').focus({preventScroll:true})
   if(returnToBoard)$('rankingButton').focus({preventScroll:true})
   return true
  }
@@ -102,7 +113,8 @@ export function menus(control,audio,actions){
   special.textContent=tr('Катана даёт 5% заряда за попадание и 10% за точный взмах. Золотой юдзу даёт ещё 20%. Полный цветок разрежет все обычные плоды или снимет одну метку босса.','A katana hit adds 5% Sakura charge, a perfect swing 10%. A golden yuzu adds 20%. A full flower clears all ordinary fruit or breaks one guardian seal.')
   $('keys').append(special)
   for(const text of [
-   tr('Пропускай чёрные плоды с крестом. Перепрыгивай волны Дарумы и повторяй ритм фонарей дракона. Следуй за лисой, чтобы вернуть здоровье.','Let black fruit marked with a cross pass. Jump over Daruma’s waves and follow the dragon’s lanterns. Follow the fox to heal.'),
+   tr('Пропускай чёрные плоды с крестом. Перепрыгивай волны Дарумы и повторяй ритм фонарей дракона. Следуй за духом леса, чтобы вернуть здоровье.','Let black fruit marked with a cross pass. Jump over Daruma’s waves and follow the dragon’s lanterns. Follow your spirit guide to heal.'),
+   control.touch?tr('На арене сдвигай стик в сторону стрелки. При новой атаке приседание сбрасывается.','In battle, move the stick in the direction of the arrow. A new attack resets crouch.'):tr('На арене нажимай A или D в сторону стрелки. Между атаками отпускай C.','In battle, move with A or D in the direction of the arrow. Release C between attacks.'),
    tr('После двух попаданий по тебе выбранный дар уснёт. Три точных взмаха катаной подряд его пробудят. Молоту нужно пять точных взмахов для нового заряда.','After you take two hits, your equipped gift goes dormant. Three perfect katana swings in a row wake it. Five perfect swings recharge the mallet.'),
    tr('Маршрут дня меняется в полночь по UTC. В новом забеге дары нужно открыть заново.','The daily course resets at midnight UTC. Unlock the gifts anew on each run.')
   ]){
@@ -146,9 +158,9 @@ export function menus(control,audio,actions){
  const yes=b=>b?tr('Вкл.','On'):tr('Выкл.','Off')
  function soundLabel(){
   const auto=config.track==='auto'
-  const titles={crossing:tr('Перевал','Crossing'),storm:tr('Гроза','Storm'),lanterns:tr('Фонари','Lanterns')}
+  const titles={daybreak:tr('Рассвет','Daybreak'),crossing:tr('Перевал','Crossing'),storm:tr('Гроза','Storm'),lanterns:tr('Фонари','Lanterns')}
   $('trackNumber').textContent=auto?tr('АВТО · ПО ХОДУ ИГРЫ','AUTO · ADAPTIVE'):
-   '0'+trackModes.indexOf(config.track)+' / 03'
+   '0'+available().indexOf(config.track)+' / 0'+(available().length-1)
   $('trackName').textContent=titles[audio.selected]
   for(const k of channels){
    $(k).value=config[k]
@@ -167,8 +179,8 @@ export function menus(control,audio,actions){
   soundLabel();store('settings',config)
  }
  function skip(delta){
-  const i=trackModes.indexOf(config.track)
-  config.track=trackModes[(i+delta+trackModes.length)%trackModes.length]
+  const list=available(),i=list.indexOf(config.track)
+  config.track=list[(i+delta+list.length)%list.length]
   syncSound()
   if(audio.preview)preview()
  }
@@ -201,24 +213,34 @@ export function menus(control,audio,actions){
   $('menu').hidden=play;$('hud').hidden=!play;$('damage').hidden=!play;$('touch').hidden=!play||!control.touch
   board.show(mode,stats,meters,elapsed,freshRun)
   if(play){stopPreview();return}
+  const dawn=mode==='dawn',finished=stats.dawn&&mode==='fail'
+  gallery.header()
+  $('menu').classList.toggle('dawn',dawn)
+  $('lanternLine').hidden=!home&&!dawn
+  $('earned').hidden=!path.gain||stats.free||home
+  $('earned').textContent=tr('Лепестки за забег  +','Petals earned  +')+path.gain
   audio.free=!!stats.free
   audio.atHome=home
   $('language').hidden=!home
   $('language').onclick=()=>{
+   const collectionOpen=!$('collection').hidden
    const rankingOpen=!$('leaders').hidden
    toggleLanguage();fillKeys();label();show(mode,stats,elapsed,meters)
+   if(collectionOpen)sheet('collection')
    if(rankingOpen)sheet('leaders')
   }
   $('title').hidden=!home;$('state').hidden=home
   $('stamp').textContent=home?tr('Перевал 217   /   Гумма, Япония','Route 217   /   Gunma, Japan'):stats.free?tr('Прогулка','Free roam'):tr('Перевал 217   /   ','Route 217   /   ')+meters+tr(' м',' m')
-  $('state').textContent=pause?tr('Пауза','Paused'):tr('Итоги','Run over')
-  $('copy').textContent=home?tr('Разрезай фрукты и обходи ловушки на маршруте дня. Каждые 217 м тебя ждёт хранитель. Первые две победы откроют новые дары.','Slice fruit and dodge obstacles on today’s course. A guardian awaits every 217 m. Beat the first two to unlock their gifts.'):
+  $('state').textContent=dawn?tr('Рассвет','Daybreak'):finished?tr('Перевал пройден','Pass cleared'):pause?tr('Пауза','Paused'):tr('Итоги','Run over')
+  $('copy').textContent=dawn?
+   tr('Шестой фонарь зажёгся. Луна побледнела, и в садах снова запели птицы. Можно сохранить результат или уйти в Кошмар с тем же счётом. Там хранители меняют атаки.','The sixth lantern glows. The moon fades and the birds return to the orchards. Finish here or carry your score into Nightmare, where the guardians know new moves.'):
+   home?tr('Кровавая луна разбудила духов сада. Разрезай фрукты, обходи ловушки и зажги шесть фонарей до рассвета. Каждые 217 м тебя ждёт хранитель.','The Blood Moon woke the orchard spirits. Slice fruit, dodge traps and light six lanterns before dawn. A guardian awaits every 217 m.'):
    stats.free?tr('Пройдено ','Distance ')+meters+tr(' м',' m'):
     tr('Счёт ','Score ')+stats.score+'   ·   '+tr('Разрезано ','Sliced ')+stats.kills+'   ·   '+tr('Лучшая серия ','Best combo ')+stats.bestCombo
   $('record').hidden=(!best.score&&!best.distance)||stats.free
   $('record').textContent=tr('Рекорды   /   ','Bests   /   ')+(best.score||0)+tr(' очк.  ·  ',' pts  ·  ')+(best.distance||0)+tr(' м',' m')
-  $('startText').textContent=home?tr('Начать забег','Start run'):pause?tr('Продолжить','Resume'):tr('Ещё раз','Run again')
-  $('alt').textContent=home?tr('Прогулка','Free roam'):tr('В главное меню','Main menu')
+  $('startText').textContent=dawn?tr('Войти в Кошмар','Enter Nightmare'):home?tr('Начать забег','Start run'):pause?tr('Продолжить','Resume'):tr('Ещё раз','Run again')
+  $('alt').textContent=dawn?tr('Завершить забег','Finish run'):home?tr('Прогулка','Free roam'):tr('В главное меню','Main menu')
   sheet(home&&board.openOnLoad()?'leaders':null)
  }
  return {show,label,syncSound,back}

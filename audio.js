@@ -1,3 +1,5 @@
+import {spirits} from './spirits.js'
+import {guardianKinds,guardianAt,interval} from './encounters.js'
 import {rituals} from './rituals.js'
 import {clips} from './clips.js'
 import {Score,autoTrack,trackOffset} from './score.js'
@@ -38,7 +40,7 @@ export class Sound{
   this.voices.clear()
   this.slow=false;this.lastCut=this.lastRustle=this.lastNote=this.lastFocus=this.lastSwing=-99
   this.landmark=0;this.lastHealth=5;this.nextPulse=0;this.lastHover=-1
-  this.nextTrackAt=0;this.snowy=false
+  this.announced=0;this.nextTrackAt=0;this.snowy=false
   if(this.ctx){
    this.low.frequency.cancelScheduledValues(this.ctx.currentTime)
    this.low.frequency.value=19000
@@ -47,7 +49,21 @@ export class Sound{
   }
  }
  async load(name,ctx=this.ctx){
-  if(this.buffers.has(name))return this.buffers.get(name)
+  if(this.buffers.has(name)){
+   const cached=this.buffers.get(name)
+   // Preserve recency when restarting a run midway through a lap.
+   this.buffers.delete(name);this.buffers.set(name,cached)
+   return cached
+  }
+  // A full lap is over 70 MB of decoded boss music. Keep only this encounter and its successor.
+  if(guardianKinds.some(kind=>name==='music-'+kind)){
+   const loaded=[...this.buffers.keys()].filter(key=>guardianKinds.includes(key.slice(6)))
+   while(loaded.length>=2){
+    const key=loaded.find(k=>k!=='music-'+this.score?.current?.name)
+    loaded.splice(loaded.indexOf(key),1)
+    this.buffers.delete(key)
+   }
+  }
   const task=fetch(asset(name)).then(r=>{
    if(!r.ok)throw Error('audio unavailable')
    return r.arrayBuffer()
@@ -100,6 +116,7 @@ export class Sound{
   this.atHome=screen==='menu'
   const game=screen==='play'
   this.mix()
+  if(!this.spiritBank)this.load('spirits').then(b=>{this.spiritBank=b})
   if(!this.ritualBank)this.load('rituals').then(b=>{this.ritualBank=b})
   if(!this.bank)this.load('foley').then(b=>{this.bank=b})
   this.bed('rain',.60)
@@ -110,7 +127,8 @@ export class Sound{
    if(this.underLevel!==1){this.underLevel=1;smooth(c,this.underscoring.gain,1,.14)}
   }
   if(!game){
-   this.score.scene(screen==='fail'?null:screen)
+   this.score.scene(screen==='fail'?null:screen==='dawn'?'daybreak':screen)
+   if(screen==='dawn')this.play('gate',.44)
    if(screen==='shrine')this.play('gift',.5)
    if(screen==='menu'){
     this.reset()
@@ -218,10 +236,10 @@ export class Sound{
  // Short cues share one decoded bank. A negative/positive pan follows the player.
  play(name,amp,pan=0,rate=1,delay=0,bus=this.fx,sweep=0){
   const c=this.ctx
-  const bank=rituals[name]?this.ritualBank:this.bank
+  const bank=spirits[name]?this.spiritBank:rituals[name]?this.ritualBank:this.bank
   if(!c||!bank)return false
   if(this.muted)return true
-  const [offset,length]=rituals[name]||clips[name],t=c.currentTime+delay
+  const [offset,length]=spirits[name]||rituals[name]||clips[name],t=c.currentTime+delay
   const src=c.createBufferSource(),st=c.createStereoPanner()
   src.buffer=bank;src.playbackRate.value=rate
   st.pan.value=pan
@@ -251,6 +269,23 @@ export class Sound{
   switch(name){
    case 'daruma':play('bound',.8,0,.83);play('shrine',.24,0,.75,.08);break
    case 'pitaya':play('flight',.68,-.72,1,0,this.fx,1.4);play('shrine',.24,0,1.42);break
+   case 'oni':play('growl',.72,0,.85);play('frost',.6,0,.71,.28);break
+   case 'shogun':play('crown',.58);play('gong',.45,0,1.27,.2);break
+   case 'hydra':play('serpent',.76,-.58,.79,0,this.fx,1.3);play('growl',.41,.5,1.25,.23);break
+   case 'emperor':play('eclipse',.87);play('gong',.51,0,.65);break
+   case 'fury':play('fury',.61,0,index===2?.9:1.17);break
+   case 'charge':play('growl',.59,-index*.46,1.29);break
+   case 'dodge':play('dash',.46,index*.6,1.2);break
+   case 'fly':play('flight',.52,-index*.73,1.13,0,this.fx,1.24);break
+   case 'ice':play('frost',.74,-index*.58);break
+   case 'crown':play('crown',.48,0,1.27);break
+   case 'heads':play('serpent',.69,-index*.67,1.43);break
+   case 'seeds':play('leaves-a',.47,0,1.27);play('dash',.42,0,.78,.05);break
+   case 'train':play('steam',.78,-.76,1,0,this.world,3.1);break
+   case 'rockfall':play('stonefall',.74,-.51,.96,0,this.world);break
+   case 'temple':play('gate',.48,0,.8,0,this.world);break
+   case 'tunnel':play('eclipse',.43,0,.64,0,this.world);break
+   case 'matsuri':for(let i=0;i<4;i++)play('koto',.24,.34,note(i),.23*i,this.world);break
    case 'bound':play('spring',.39,0,.51);break
    case 'splash':play('wave',.73);play('land',.29,0,.74);break
    case 'signal':play('koto',.48,(index-1)*.38,note(index));if(this.ctx)this.dip(.63,.15);break
@@ -311,18 +346,28 @@ export class Sound{
     this.resonance(104,60,.071,.13,.18)
    }
   }
-  const scene=stats.boss?.kind||(stats.moon>0?'moon':null)
+  // A glimpse in the sky borrows the guardian's theme, then the road
+  // track resumes on the same beat. Hold the sting for at most four seconds.
+  const markIndex=stats.defeated+1,gap=interval*markIndex-player.distance
+  const preview=!stats.free&&!stats.boss&&gap<88&&gap>61
+  if(preview&&markIndex!==this.announced){
+   this.announced=markIndex
+   this.teaseUntil=t+4
+   this.play(['bound','flight','frost','crown','serpent','eclipse'][(markIndex-1)%6],.31,.4,.72,0,this.world)
+  }
+  const glimpse=preview&&t<this.teaseUntil
+  const scene=stats.boss?.kind||(glimpse?guardianAt(markIndex):stats.moon>0?'moon':null)
   this.score.update(player.distance,stats.combo,scene)
   if(!stats.free&&this.settings.music&&!this.muted&&t>=this.nextTrackAt){
    this.nextTrackAt=t+2
-   const mark=stats.defeated+1
-   if(!stats.boss&&217*mark-player.distance<92&&this.settings.track==='auto'){
-    this.load('music-'+(mark%2?'daruma':'dragon'))
+   if(!stats.boss&&gap<115&&this.settings.track==='auto'){
+    this.load('music-'+guardianAt(markIndex))
    }
-   if(stats.boss&&mark<=2)this.load('music-shrine')
-   if(mark===2&&stats.boss&&this.settings.track==='auto')this.load('music-moon')
+   if(stats.boss?.index===6)this.load('music-daybreak')
+   if(stats.boss&&markIndex<=2)this.load('music-shrine')
+   if(markIndex===2&&stats.boss&&this.settings.track==='auto')this.load('music-moon')
   }
-  const gain=stats.boss ? (stats.boss.hp ? .77 : .24) : stats.cursed ? .68 : 1
+  const gain=stats.boss ? (stats.boss.hp ? .77 : .24) : stats.cursed||glimpse ? .68 : 1
   if(gain!==this.underLevel){this.underLevel=gain;smooth(c,this.underscoring.gain,gain,.17)}
   const snowy=stats.season===3
   if(this.rainLevel&&this.snowy!==snowy){

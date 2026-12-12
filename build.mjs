@@ -11,7 +11,7 @@ if(!offline){
 <meta property="og:type" content="website">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="Fruit Blade · Route 217">
-<meta property="og:description" content="Run through four seasons on Route 217. Dodge obstacles, slice fruit and face a guardian every 217 meters. Play in your browser.">
+<meta property="og:description" content="Slice fruit on a rainy mountain pass in Japan. Defeat six guardians to bring back the dawn, then enter Nightmare. Play in your browser.">
 <meta property="og:image" content="${url}preview.jpg">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="1080">

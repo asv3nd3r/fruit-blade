@@ -47,7 +47,7 @@ export function build(scene,tex,G){
  update(1)
  const eye=at(A-.945,2.648,2.39).addScaledVector(across(A),-.186).addScaledVector(along(A),-.245)
  first.mirror.userData.eye=eye
- return {...first,roads,litter,update,wallX,wallH}
+ return {...first,roads,litter,update,wallX,wallH,pieces}
 }
 export const uniforms=(obj)=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,{value:v}]))
 export async function maps(){

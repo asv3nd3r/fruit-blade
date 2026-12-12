@@ -20,7 +20,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 const surface=`
-uniform float time,storm,pulse,focus;
+uniform float time,storm,pulse,focus,finish;
 uniform vec3 lampA,lampB;
 uniform samplerCube panorama;
 uniform sampler2D noiseMap;
@@ -67,6 +67,11 @@ void main(){
     float point=smoothstep(.957,1.,t);
     rgb+=vec3(.12,2.19,3.34)*(edge+point)*(.94+focus*.79+pulse*1.2);
     rgb+=vec3(.03,.62,1.09)*exp(-s*12.)*(.77+.33*glint+.63*pulse);
+    if(finish>.5){
+      float glow=rgb.b;
+      vec3 band=finish>1.5?vec3(.1,1.,.52):vec3(1.2,.27,.07);
+      rgb=rgb*.31+band*(glow*.9+.085+.1*sin(wave*64.+time));
+    }
     gl_FragColor=vec4(rgb,1.);return;
   }
   float brass=1.-step(.5,type);
@@ -228,20 +233,20 @@ function sleeve(){
 }
 
 // A strip sampled in swing time keeps the ink trail continuous at low frame rates.
-function brush({scene,camera,G}){
+function brush({scene,camera,G},trailTone){
  const count=36,rows=6,geo=new T.PlaneGeometry(1,1,count,rows)
  const pos=geo.attributes.position
  pos.setUsage(T.DynamicDrawUsage)
  const strength={value:0},stamp={value:0},gift={value:1}
  const mat=new T.ShaderMaterial({
-   uniforms:{time:G.time,noiseMap:G.noiseMap,strength,stamp,sakura:G.sakura,gift},
+   uniforms:{time:G.time,noiseMap:G.noiseMap,strength,stamp,sakura:G.sakura,gift,ribbon:trailTone},
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,
    vertexShader:`
      varying vec2 U;
      void main(){U=uv;gl_Position=projectionMatrix*vec4(position,1.);}`,
    fragmentShader:`
      varying vec2 U;
-     uniform float time,strength,stamp,gift;
+     uniform float time,strength,stamp,gift,ribbon;
      uniform vec4 sakura;
      uniform sampler2D noiseMap;
      void main(){
@@ -267,6 +272,7 @@ function brush({scene,camera,G}){
          float breeze=exp(-63.*abs(s-.13-.05*cos(age*9.)))+.6*exp(-56.*abs(s-.32-.04*cos(age*13.)));
          rgb=vec3(.016,1.23,.54)*sweep+vec3(.42,2.62,1.56)*(lines+.5*breeze);
        }
+       if(ribbon>.5)rgb=rgb.b*(ribbon>1.5?vec3(.15,1.,.63):vec3(1.04,.14,.52))+rgb*.13;
        gl_FragColor=vec4(rgb*strength*taper*(1.-.71*age),1.);
      }`
  })
@@ -318,17 +324,20 @@ const left=[
 const up=vec(0,1,0),K=Math.tan(65*PI/360)
 export function swordRig(api){
  const {handScene,camera,G}=api
+ const finish={value:0},ribbon={value:0}
  const pulse={value:0},focus={value:0}
- const mat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:surface,uniforms:{...G,pulse,focus}})
+ const mat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:surface,uniforms:{...G,pulse,focus,finish}})
  const rig=new T.Group(),sword=new T.Group(),blade=new T.Mesh(flowerSword(),mat),arm=new T.Mesh(sleeve(),mat)
  const gifts=makeRelics(craft,mat)
  handScene.add(rig);rig.add(sword,arm)
  sword.add(blade,new T.Mesh(fist(),mat),gifts.group)
- const trail=brush(api)
+ const trail=brush(api,ribbon)
  const h=vec(),tip=vec(),along=vec(),across=vec(),normal=vec(),basis=new T.Matrix4()
  const elbow=vec(),target=vec(),worldTip=vec(),key=new Float32Array(7)
  let equipped=1,switched=-1
  return function pose(p,t,movement=1,phase=-1,id=1,charged=true){
+   finish.value=id===1?({ember:1,jade:2}[api.style?.blade]||0):0
+   ribbon.value=({rose:1,aurora:2}[api.style?.trail]||0)
    const f=focus.value=p.aim||0,r=(p.sprint||0)*movement
    const steps=p.step||0,walk=movement*(1-.83*f)*(p.bob||0)
    const z=Math.tan(camera.fov*PI/360)/K

@@ -2,9 +2,10 @@
 export const tracks={
  crossing:{bpm:120, bars:28, offset:12},
  storm:{bpm:144, bars:32, offset:8},
- lanterns:{bpm:72, bars:15, offset:0}
+ lanterns:{bpm:72, bars:15, offset:0},
+ daybreak:{bpm:120,bars:18,offset:0}
 }
-export const trackModes=['auto','crossing','storm','lanterns']
+export const trackModes=['auto','crossing','storm','lanterns','daybreak']
 // Scene recordings have their loop edges baked in. A regular track covers a
 // missing scene, including on a first visit with no other loop playing.
 export const sceneTracks={
@@ -12,6 +13,10 @@ export const sceneTracks={
  shrine:{fallback:'lanterns',fade:.76},
  daruma:{fallback:'storm',fade:.27},
  dragon:{fallback:'storm',fade:.27},
+ oni:{fallback:'storm',fade:.33},
+ shogun:{fallback:'storm',fade:.28},
+ hydra:{fallback:'storm',fade:.32},
+ emperor:{fallback:'storm',fade:.24},
  moon:{fallback:'storm',fade:.22}
 }
 export function autoTrack(free,meters,combo){
@@ -130,7 +135,7 @@ export class Score{
   const {ctx,current:old}=this
   const now=ctx.currentTime,track=tracks[name]
   const from=sceneTracks[old?.name],to=sceneTracks[name]
-  const byBar=old&&track&&!from&&this.mode==='auto'&&!this.free&&old.name!=='lanterns'
+  const byBar=this.playing&&old&&old.name!=='daybreak'&&track&&!from&&this.mode==='auto'&&!this.free&&old.name!=='lanterns'
   let start=now+.018
   const fade=to?.fade??from?.fade??(old ? .42 : .65)
   if(byBar){

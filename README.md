@@ -60,7 +60,7 @@ All runtime assets ship with the game. No API keys are required to play or build
 
 Created by [@asv3nd3r](https://github.com/asv3nd3r).
 
-- [Three.js](https://threejs.org/) r180 powers the renderer. Its [MIT license](THREE-LICENSE.txt) is included in the build.
+- [Three.js](https://threejs.org/) r180 powers the renderer. Its [MIT license](licenses/three.txt) is included in the build.
 - ImageGen produced the panorama and foliage textures. The [original prompts](images.json) are included.
 - [ElevenLabs Music v2](https://fal.ai/models/elevenlabs/music/v2) and [Sound Effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) via fal.ai provided the music, forest ambience and 33 sound cues. The rain comes from [rain.py](rain.py).
 - [Poly Haven](https://polyhaven.com/license) provided the CC0 textures for [asphalt](https://polyhaven.com/a/worn_asphalt), [stone](https://polyhaven.com/a/mossy_stone_wall), [rock](https://polyhaven.com/a/mossy_rock), [cedar bark](https://polyhaven.com/a/japanese_cedar_bark) and the [forest floor](https://polyhaven.com/a/leaves_forest_ground).

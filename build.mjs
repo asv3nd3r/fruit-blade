@@ -25,7 +25,7 @@ const src=await build({
  entryPoints:['main.js'],bundle:true,format:'iife',define:{DEV:'false'},
  minify:true,write:false,legalComments:'inline'
 })
-const license=readFileSync('THREE-LICENSE.txt','utf8')
+const license=readFileSync('licenses/three.txt','utf8')
 let scripts='/* '+license+' */\n'
 if(offline){
  const data={}

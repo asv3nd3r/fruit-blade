@@ -26,21 +26,25 @@ function status(player,st,control,elapsed,hidden){
  $('meter').style.transform='scaleX('+st.comboTime+')'
  $('vitals').hidden=free
  cells.forEach((c,i)=>c.classList.toggle('empty',shield<=i))
- $('center').classList.toggle('focus',player.aim>.68)
- $('center').classList.toggle('match',!!st.target)
- $('center').style.setProperty('--spread',(9+player.bob*4+player.kick*6)+'px')
+ const center=$('center'),recovering=st.recovery>0
+ center.classList.toggle('focus',player.aim>.68)
+ center.classList.toggle('match',!recovering&&!!st.target)
+ center.classList.toggle('recovering',recovering)
+ if(recovering)center.style.setProperty('--remaining',st.recovery*360+'deg')
+ center.style.setProperty('--spread',(9+player.bob*4+player.kick*6)+'px')
  $('confirm').style.opacity=String(clamp(st.flash*8))
  $('lamp').classList.toggle('lit',!!player.light)
  $('lamp').setAttribute('aria-pressed',String(!!player.light))
  const perfect=st.precise>0
- const message=perfect?tr('Точно!  ×3','Perfect!  ×3'):player.aim>.63?tr('Замедление','Slow motion'):''
+ const message=recovering?tr('Промах','Miss'):perfect?tr('Точно!  ×3','Perfect!  ×3'):player.aim>.63?tr('Замедление','Slow motion'):''
  $('info').style.opacity=message?'1':'0'
  if(message)set('info',message)
  let hint=''
  if(elapsed<7.5&&kills===0){
-  hint=control.touch?(free?tr('Слева движение  ·  Справа обзор','Left to move  ·  Right to look'):tr('Слева движение  ·  Нажми на меч для взмаха','Move on the left  ·  Tap the sword to slice')):
-    tr('WASD  Идти   ·   Shift  Бег   ·   ','WASD  Move   ·   Shift  Run   ·   ')+
-    (free?tr('F  Фонарь   ·   H  Интерфейс','F  Light   ·   H  HUD'):tr('ЛКМ / E  Взмах   ·   Q  Замедление','Click / E  Slice   ·   Q  Slow motion'))
+  if(free)hint=control.touch?tr('Слева движение  ·  Справа обзор','Left to move  ·  Right to look'):
+    tr('WASD  Идти   ·   Shift  Бег   ·   F  Фонарь   ·   H  Интерфейс','WASD  Move   ·   Shift  Run   ·   F  Light   ·   H  HUD')
+  else hint=control.touch?tr('Слева движение  ·  Нажми на меч, когда кольцо станет золотым','Move on the left  ·  Tap the sword when the ring turns gold'):
+    tr('WASD  Идти   ·   Shift  Бег   ·   Q  Замедление\nНажми ЛКМ или E, когда кольцо станет золотым','WASD  Move   ·   Shift  Run   ·   Q  Slow motion\nClick or press E when the ring turns gold')
  }
  if(hint)set('note',hint)
  $('note').style.opacity=hint?'1':'0'
@@ -122,7 +126,7 @@ async function launch(){
   ai.update(dt,t,player,home)
   if(playing)audio.update(player,ai.stats)
   if(!home){
-   if(playing&&buttons.slash&&ai.swing(player,buttons.tapped))control.swung()
+   if(playing&&buttons.slash&&ai.swing(player))control.swung()
    pose(player,t,movement,ai.stats.phase)
   }
   api.draw(t,player,weather(),home)

@@ -90,7 +90,7 @@ export function menus(control,audio,actions){
   }
   const hint=document.createElement('p')
   hint.style.cssText='font-size:14px;margin-top:13px;opacity:.88;max-width:38em'
-  hint.textContent=tr('Удерживай кнопку для серии взмахов. Чтобы получить в три раза больше очков, нажми один раз, когда метка в центре загорится.','Hold to keep swinging. For triple points, tap once as the center mark lights up.')
+  hint.textContent=tr('Одно нажатие — один взмах. Нажми, когда в центре вспыхнет золотое кольцо, чтобы получить ×3. Если промахнёшься, дождись, пока исчезнет красная дуга.','Press once per swing. Time your tap with the gold ring for triple points. If you miss, wait for the red arc to disappear.')
   if(!control.touch)hint.textContent+=tr(' Если курсор виден, зажми мышь и тяни для обзора.',' If the cursor stays visible, drag to look around.')
   $('keys').append(hint)
  }

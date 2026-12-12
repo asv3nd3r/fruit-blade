@@ -6,7 +6,7 @@ const {PI,sin,cos,max,min,exp,random}=Math
 const V=(...args)=>new T.Vector3(...args)
 const clamp=(n,lo=0,hi=1)=>max(lo,min(n,hi))
 const range=(a,b)=>a+(b-a)*random()
-const duration=.40, comboLife=2.8
+const duration=.40, comboLife=2.8, missDelay=.55, maxLead=.50
 const radii=[.415,.34,.332,.33,.354]
 
 // Elongated, lit beads. One instanced draw covers all active splashes.
@@ -131,16 +131,16 @@ function showcase(camera,scene,make,juice){
  return {group,update}
 }
 
-export function mission(api,audio){
+export function mission(api,audio,models=makeFruits(api)){
  const {scene,camera,G}=api
- const {make,count,colors}=makeFruits(api)
+ const {make,count,colors}=models
  const stats={},live=[],pieces=[],queue=[]
  const juice=spray(scene,colors)
  const menuFruit=showcase(camera,scene,make,juice)
  const pool=Array.from({length:count*3},()=>[])
  const light=G?.emberA?.value
  const delta=V(),drive=V()
- let wave,serial,next,side,freeze,invincible,wait,contact,tap
+ let wave,serial,next,side,freeze,invincible,wait,contact,onCue
  function acquire(id,part){
   const root=pool[id*3+1+part].pop()||make(id,part)
   scene.add(root)
@@ -157,13 +157,13 @@ export function mission(api,audio){
   queue.length=0
   menuFruit.group.visible=false;juice.clear()
   if(light)light.w=0
-  wave=serial=freeze=invincible=wait=0;side=-1;next=.23;tap=contact=false
-  Object.assign(stats,{free,phase:-1,kills:0,score:0,combo:0,bestCombo:0,comboTime:0,
+  wave=serial=freeze=invincible=wait=0;side=-1;next=.23;onCue=contact=false
+  Object.assign(stats,{free,phase:-1,recovery:0,kills:0,score:0,combo:0,bestCombo:0,comboTime:0,
    shield:5,hurt:0,flash:0,precise:0,target:null,nearest:null,dead:false,done:false,warning:false})
  }
- function swing(player,tapped=false){
-  if(stats.phase>=0||stats.dead)return false
-  stats.phase=0;contact=false;tap=tapped
+ function swing(player){
+  if(stats.phase>=0||stats.recovery>0||stats.dead)return false
+  stats.phase=0;contact=false;onCue=!!stats.target
   player.side=side=-side
   audio.slash(side)
   return true
@@ -223,7 +223,8 @@ export function mission(api,audio){
   f.root.rotation.set(.37*sin(f.spin+f.age*2),f.spin+1.53*f.age-heading(s),f.roll*(f.age-.41),'YXZ')
   delta.subVectors(f.root.position,camera.position)
   f.dist=delta.length()
-  f.cuttable=f.dist<3.35+f.radius&&delta.dot(player.dir)>.56*f.dist
+  // Walking or standing still must not leave a fruit in range for its entire arc.
+  f.cuttable=f.span-f.age<=maxLead&&f.dist<3.35+f.radius&&delta.dot(player.dir)>.56*f.dist
  }
  function split(f,player){
   const angle=(side>0?.52:.40)-PI*.5
@@ -245,9 +246,8 @@ export function mission(api,audio){
   stats.flash=.20;stats.comboTime=1
   stats.kills++;stats.combo++
   stats.bestCombo=max(stats.bestCombo,stats.combo)
-  // Fresh taps earn a precision bonus in the middle of the reach window.
-  // Held swings continue the chain, but cannot earn the timing multiplier.
-  const perfect=tap&&f.dist>=1.30&&f.dist<=3.40
+  // A fruit can enter an early swing, but the bonus requires starting on the cue.
+  const perfect=onCue&&f.dist>=1.30&&f.dist<=3.40
   if(perfect)stats.precise=.62
   stats.score+=(perfect?300:100)*min(stats.combo,10)
   audio.slice(f.id,stats.combo,perfect,f.flank)
@@ -288,10 +288,15 @@ export function mission(api,audio){
   const hold=min(freeze,dt)
   freeze-=hold
   const step=(dt-hold)*(1-.58*player.aim)
+  // Misses recover on the fruit clock, including in slow motion.
+  stats.recovery=max(0,stats.recovery-step/missDelay)
   const prev=stats.phase
   if(prev>=0){
    stats.phase+=(dt-hold)/duration
-   if(stats.phase>=1)stats.phase=-1
+   if(stats.phase>=1){
+    stats.phase=-1
+    if(!contact&&!stats.free&&!stats.dead)stats.recovery=1
+   }
   }
   const striking=prev>=0&&prev<.59&&stats.phase>=.30
   stats.nearest=stats.target=null;stats.warning=false

@@ -3,14 +3,16 @@ const $=id=>document.getElementById(id)
 export function controls(canvas,player,settings,actions){
  let input={x:0,y:0,crouch:false,run:false,focus:false}
  const keys=new Set()
- let focus=false,trigger=false,toggle=false,held=false,stick=null,sx=0,sy=0,queue=0
+ let focus=false,toggle=false,stick=null,sx=0,sy=0,queue=0
  let drag=null,active=false,locked=false,duck=false
  const touch=matchMedia('(pointer:coarse)').matches
  document.body.classList.toggle('touch',touch)
  function release(){
-  keys.clear();focus=trigger=toggle=held=duck=false;stick=drag=null;sx=sy=queue=0
+  keys.clear();focus=toggle=duck=false;stick=drag=null;sx=sy=queue=0
   $('stick').firstElementChild.style.transform='';$('focus').classList.remove('held');$('duck').classList.remove('held')
  }
+ // One pending press at most. A held button never refreshes the buffer.
+ const requestSlice=()=>{queue=.16}
  const setFocus=()=>{toggle=!toggle;$('focus').classList.toggle('held',toggle)}
  const sensitivity=()=>.00208*settings.sense/90
  const capture=()=>{
@@ -47,7 +49,7 @@ export function controls(canvas,player,settings,actions){
    keys.add(k)
    if(k==='KeyP'||k==='Escape')actions.pause()
    if(k==='KeyQ')setFocus()
-   if(k==='KeyE')queue=.16
+   if(k==='KeyE')requestSlice()
    if(k==='KeyF')actions.lamp()
    if(k==='KeyM')actions.mute()
    if(k==='KeyH')actions.hide()
@@ -62,14 +64,14 @@ export function controls(canvas,player,settings,actions){
   e.preventDefault()
   if(e.button===2){focus=true;return}
   if(e.button!==0)return
-  if(locked){trigger=true;queue=.16}
+  if(locked)requestSlice()
   else drag={x:e.clientX,y:e.clientY,s:0}
  }
  window.addEventListener('mouseup',e=>{
   if(e.button===2)focus=false
   if(e.button===0){
-   if(drag&&!touch&&drag.s<6&&active)queue=.16
-   trigger=false;drag=null
+   if(drag&&!touch&&drag.s<6&&active)requestSlice()
+   drag=null
   }
  })
  document.addEventListener('mousemove',e=>{
@@ -110,8 +112,7 @@ export function controls(canvas,player,settings,actions){
   $('focus').onpointerdown=setFocus
   $('jump').onpointerdown=()=>{player.jumpBuffer=.17}
   $('duck').onpointerdown=()=>{duck=!duck;$('duck').classList.toggle('held',duck)}
-  $('slash').onpointerdown=e=>{held=true;queue=.16;$('slash').setPointerCapture(e.pointerId)}
-  $('slash').onpointercancel=$('slash').onpointerup=()=>{held=false}
+  $('slash').onpointerdown=()=>{if(active)requestSlice()}
  }
  function read(dt){
   const key=k=>Number(keys.has(k))
@@ -120,9 +121,8 @@ export function controls(canvas,player,settings,actions){
   input.crouch=keys.has('KeyC')||duck
   input.focus=focus||toggle
   input.run=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(sx,sy)>.91
-  input.tapped=queue>0
-  input.slash=trigger||held||queue>0||keys.has('KeyE')
-  queue-=dt
+  input.slash=queue>0
+  queue=Math.max(0,queue-dt)
   const hor=key('ArrowRight')-key('ArrowLeft'),ver=key('ArrowDown')-key('ArrowUp')
   if(hor||ver)player.look(hor,ver,dt*(input.focus?1.24:1.92))
   return input

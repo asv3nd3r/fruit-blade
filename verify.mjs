@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {statSync,readFileSync} from 'node:fs'
-import {PerspectiveCamera} from 'three'
+import {Group,PerspectiveCamera,Scene} from 'three'
+import {mission} from './combat.js'
+import {controls} from './input.js'
 import {Motor,runSpeed,walkSpeed} from './motor.js'
 import {point,heading,shoulder} from './course.js'
 import {autoTrack,Score,tracks,trackModes} from './score.js'
@@ -33,6 +35,88 @@ for(let s of [0,24,72,144,248,960,4800,9600,98765]){
  assert.ok(point(s-.001).distanceTo(point(s+.001))<.00201)
 }
 console.log('Movement, bends, distance, FOV and centre line verified over '+Math.floor(furthest)+' m.')
+
+// Use real input handlers with a small local event surface, including pointer lock.
+function checkPresses(touch){
+ const canvas={focus(){}},els={}
+ const element=id=>els[id]??={classList:{remove(){},toggle(){}},firstElementChild:{style:{}}}
+ const dispatch=(el,type,data={})=>el.dispatchEvent(Object.assign(new Event(type),data))
+ globalThis.window=new EventTarget()
+ globalThis.document=Object.assign(new EventTarget(),{body:element('body'),getElementById:element})
+ globalThis.matchMedia=()=>({matches:touch})
+ try{
+  const pad=controls(canvas,player,{sense:90},{})
+  pad.play()
+  const checkOne=()=>{
+   assert.equal(pad.read(.016).slash,true)
+   pad.swung()
+   for(let i=0;i<120;i++)assert.equal(pad.read(.016).slash,false)
+  }
+  if(touch){
+   els.slash.onpointerdown({pointerId:1})
+   checkOne()
+   els.slash.onpointerdown({pointerId:2})
+   checkOne()
+  }else{
+   document.pointerLockElement=canvas
+   dispatch(document,'pointerlockchange')
+   const down=()=>canvas.onmousedown({button:0,preventDefault(){}})
+   down();checkOne()
+   dispatch(window,'mouseup',{button:0})
+   down();checkOne()
+   dispatch(window,'mouseup',{button:0})
+   dispatch(window,'keydown',{code:'KeyE'})
+   checkOne()
+   dispatch(window,'keydown',{code:'KeyE',repeat:true})
+   assert.equal(pad.read(.016).slash,false)
+   dispatch(window,'keyup',{code:'KeyE'})
+   dispatch(window,'keydown',{code:'KeyE'})
+  }
+  pad.pause();pad.play()
+  assert.equal(pad.read(.016).slash,false)
+ }finally{
+  delete globalThis.matchMedia;delete globalThis.document;delete globalThis.window
+ }
+}
+checkPresses(false);checkPresses(true)
+
+// Keep collision, scoring and the fruit clock intact without creating a WebGL context.
+const sounds={step(){},slash(){},slice(){},hurt(){}}
+const runner=new Motor({wallX:()=>-2.6},new PerspectiveCamera(),sounds,settings)
+const run=mission({camera:runner.view,scene:new Scene()},sounds,
+ {make:()=>new Group(),count:5,colors:[0,1,2,3,4]})
+const stepRun=(seconds,slow=false)=>{
+ for(let i=0;i<Math.round(seconds*100);i++){
+  runner.update(.01,{...move,focus:slow},0,i*.01)
+  runner.pose(i*.01,0,false)
+  run.update(.01,i*.01,runner,false)
+ }
+}
+assert.ok(run.swing(runner))
+stepRun(.45)
+assert.ok(run.stats.recovery>0)
+assert.equal(run.swing(runner),false)
+stepRun(.4,true)
+assert.equal(run.swing(runner),false)
+stepRun(.5)
+assert.equal(run.stats.recovery,0)
+run.reset();runner.reset()
+for(let i=0;i<250&&!run.stats.target;i++)stepRun(.01)
+assert.ok(run.stats.target)
+assert.ok(run.swing(runner))
+stepRun(.48)
+assert.equal(run.stats.kills,1)
+assert.equal(run.stats.score,300)
+assert.equal(run.stats.recovery,0)
+assert.ok(run.swing(runner))
+stepRun(.45)
+assert.ok(run.stats.recovery>0)
+run.reset(true)
+assert.ok(run.swing(runner))
+stepRun(.45)
+assert.equal(run.stats.recovery,0)
+assert.ok(run.swing(runner))
+console.log('Single presses, held controls, misses, timed hits, slow motion and free roam verified.')
 
 assert.deepEqual(trackModes,['auto',...Object.keys(tracks)])
 for(const asset of ['foley','rain','cedars',...Object.keys(tracks).map(k=>'music-'+k)]){

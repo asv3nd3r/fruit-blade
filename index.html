@@ -175,6 +175,10 @@ body.touch #cells i{width:19px;height:5px}
 #info{font-size:20px;color:var(--sun);top:69%}
 #center.match{box-shadow:0 0 0 5px #ffcf46,0 0 0 8px #1410067f,0 0 28px 8px #ff872abc;background:white}
 #center.match i{opacity:0}
+#center.recovering{background:#ffa28b;box-shadow:0 0 4px #23090a}
+#center.recovering i{opacity:0}
+#center.recovering:after{content:"";position:absolute;inset:-14px;border-radius:50%;background:conic-gradient(#ff9173 var(--remaining),#160d1599 0);mask:radial-gradient(closest-side,transparent 74%,#000 78%)}
+#center.recovering~#info{color:#ffad92}
 #cells i{background:#ff5965;height:8px}
 #cells .empty{background:#fff3}
 #prefs .item{min-height:clamp(40px,7.35vh,74px)}

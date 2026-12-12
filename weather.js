@@ -33,7 +33,7 @@ void main(){
   color+=sodium*lampMask(f)*(1.+3.5*sq(back))*7.2/(.27+dot(f,f));
  }
  color+=halogen*heads(c)*3.21+flare(c)*.58;
- rgb=fade*color*(size/footprint)*(.105+.63*sq(seed.w))*pow(.016/streak,.94);
+ rgb=(1.-.965*climate.x)*fade*color*(size/footprint)*(.105+.63*sq(seed.w))*pow(.016/streak,.94);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 const rainF=`
@@ -66,7 +66,7 @@ void main(){
   vec3 f=(i==0?lampA:lampB)-c;
   col+=sodium*24./dot(f,f);
  }
- rgb=col*size/w*(1.-smoothstep(.001,.66,ph))*(1.-smoothstep(6.,14.,d))*.52;
+ rgb=(1.-.965*climate.x)*col*size/w*(1.-smoothstep(.001,.66,ph))*(1.-smoothstep(6.,14.,d))*.52;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 export function rain(world,point,offline){
@@ -89,14 +89,15 @@ export function rain(world,point,offline){
   mat.transparent=true;mat.depthWrite=false;mat.blending=T.AdditiveBlending;mat.forceSinglePass=true
   let m=world.add(g,mat,30);m.frustumCulled=false;return m
  }
- const petals=drops(790,petalV,false)
+ const petals=drops(4100,petalV,false)
  petals.material.fragmentShader=petalF
  petals.material.blending=T.NormalBlending
  const meshes=[petals,drops(offline?294000:106000,rainV,false),drops(offline?37500:10400,sprayV,true)]
  const spots=meshes[2].geometry.attributes.position
  const data=meshes[2].geometry.attributes.seed.array
  let old=NaN
- meshes.follow=s=>{
+ meshes.follow=(s,snow)=>{
+  petals.geometry.instanceCount=790+Math.floor(3310*snow)
   const m=Math.floor(s/6)*6
   if(m===old)return
   old=m
@@ -248,6 +249,8 @@ void main(){
  col=max(col-vec3(.0028,.0019,.0008),vec3(.0));
  col=col*(1.+.133*col)/(.91+col);
  col=pow(max(vec3(.00001),col),vec3(.483,.474,.455));
+ col=mix(col,col*vec3(.88,1.,1.12)+vec3(.036,.062,.078),climate.x*.84);
+ col=mix(col,col*vec3(1.17,.72,.81)+vec3(.32,.018,.044)*smoothstep(.17,1.1,r),climate.y);
  if(st>-.43&&st<.37)col=blossom(col,ratio,st,r);
  col+=vec3(.001,.003,.007);
  float grain=hash3(gl_FragCoord.xy+mod(time,16.)*51.).x-.5;
@@ -277,11 +280,11 @@ void main(){
  float d=length(p-viewEye);
  vec3 along=normalize(vec3(sin(a),cos(a),.66*sin(a*.56)));
  vec3 across=normalize(cross(along,vec3(.6,1.,.38)));
- float sz=mix(.022,.055,seed.y);
+ float sz=mix(.022,.055,seed.y)*(1.-.68*climate.x);
  p+=sz*(1.4*U.x*along+U.y*across+.47*U.x*U.x*cross(along,across));
- vec3 tint=vec3(1.5,.27,.027)*season.x+vec3(1.24,.57,.75)*season.y;
+ vec3 tint=vec3(1.5,.27,.027)*season.x+vec3(1.24,.57,.75)*season.y+vec3(1.25,1.45,1.7)*climate.x;
  vec3 c=tint*(.34+.38*sin(1.84*t)*sin(1.84*t)+9.*heads(p)+2.3/(.5+dot(lampB-p,lampB-p)));
- color=vec4(c,(season.x+season.y)*smoothstep(.67,2.,d)*(1.-smoothstep(7.,11.,d))*smoothstep(.04,.78,p.y));
+ color=vec4(c,(season.x+season.y+climate.x)*smoothstep(.67,2.,d)*(1.-smoothstep(7.,11.,d))*smoothstep(.04,.78,p.y));
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 const petalF=`

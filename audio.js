@@ -68,7 +68,8 @@ export class Sound{
   this.low.connect(this.out)
   this.world=gain(c,this.low)
   this.duck=gain(c,this.low)
-  this.music=gain(c,this.duck)
+  this.underscoring=gain(c,this.duck)
+  this.music=gain(c,this.underscoring)
   this.score=new Score(c,this.music,name=>this.load(name))
   this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
   const data=this.noise.getChannelData(0)
@@ -98,6 +99,7 @@ export class Sound{
    if(!b){this[name]=false;return}
    const c=this.ctx,src=c.createBufferSource(),v=gain(c,this.world,0)
    src.buffer=b;src.loop=true;src.connect(v);src.start()
+   if(name==='rain')this.rainLevel=v.gain
    smooth(c,v.gain,volume,.25)
   })
  }
@@ -180,10 +182,52 @@ export class Sound{
   g.setValueAtTime(v,t);g.linearRampToValueAtTime(Math.min(v,depth),t+.02)
   g.setTargetAtTime(1,t+.055,release)
  }
+ // Each guardian uses distinct samples and pitches. Sync these to simulation
+ // signals rather than wall-clock delays so they follow focus and pause.
+ event(name,index=0){
+  const play=(...args)=>this.play(...args)
+  const note=i=>2**([0,4,7,12][i%4]/12)
+  switch(name){
+   case 'daruma':play('thud',.68,0,.55);play('shrine',.31,0,.75,.08);break
+   case 'pitaya':play('focus',.35,0,.74);play('shrine',.24,0,1.42);break
+   case 'bound':play('spring',.39,0,.51);break
+   case 'splash':play('land',.55,0,.65);play('juice',.52,0,.49);break
+   case 'signal':play('koto',.48,(index-1)*.38,note(index));break
+   case 'ring':play('bell',.39,0,note(index));break
+   case 'clear':play('swish-e',.22,0,.78);break
+   case 'victory':
+    play('shrine',.33,0,1.21)
+    for(let i=0;i<4;i++)play('koto',.32,0,note(i),i*.13)
+    play('melon-b',.48,0,.78);break
+   case 'crack':play('apple-b',.61,0,.71);play('juice',.37,0,.85);break
+   case 'impact':play('thud',.55,0,.62);play('thunder-b',.38,0,1.62);break
+   case 'moon':play('thunder-a',.44,0,.79);play('bell',.3,0,.44);break
+   case 'fan':play('swish-a',.42,-.51,1.16,0,this.fx,.16);break
+   case 'wind':play('swish-b',.28,.52,.91,0,this.fx,.32);break
+   case 'hammer':play('swish-d',.45,0,.67);break
+   case 'lost':play('bell',.37,0,.57);play('spring',.25,0,.72);break
+   case 'equip':play('koto',.34,0,note(index-1));break
+   case 'curse':play('focus',.31,0,.82);play('koto',.26,0,.59);break
+   case 'fox':play('bell',.25,0,1.57);break
+   case 'shrine':play('shrine',.42,0,1.27);break
+   case 'yuzu':play('bell',.28,0,1.7);play('koto',.26,0,2,.12);break
+   case 'jump':play('hop',.34,0,.72);break
+   case 'duck':play('leaves-a',.32,0,.75);break
+   case 'rocks':play('step-b',.27,0,.6);break
+   case 'water':play('land',.32,0,.57);break
+  }
+ }
  update(player,stats){
   if(!this.ctx)return
   const c=this.ctx,t=c.currentTime
   this.score.update(player.distance,stats.combo)
+  const gain=stats.boss?.hp ? .52 : stats.cursed ? .68 : 1
+  if(gain!==this.underLevel){this.underLevel=gain;smooth(c,this.underscoring.gain,gain,.17)}
+  const snowy=stats.season===3
+  if(this.rainLevel&&this.snowy!==snowy){
+   this.snowy=snowy
+   smooth(c,this.rainLevel,snowy?.085:.60,1.27)
+  }
   const slow=player.aim>.5
   if(slow!==this.slow){
    this.slow=slow

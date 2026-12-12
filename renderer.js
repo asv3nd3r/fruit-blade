@@ -21,7 +21,7 @@ export async function makeView(canvas){
  frame.depthTexture=new T.DepthTexture(2,2,T.UnsignedIntType)
  const cube=new T.WebGLCubeRenderTarget(256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const eye=new T.CubeCamera(.075,175,cube)
- const G=uniforms({season:new T.Vector2(),lampGain:new T.Vector2(1,1),s0Tex:null,s1Tex:null,s2Tex:null,s0Proj:null,s1Proj:null,s2Proj:null,time:0,viewEye:camera.position,drive:vec(),pixel:0,streak:.018,inv:new T.Matrix4(),px:new T.Vector2(),jitter:0,lightScreen0:vec(),lightScreen1:vec(),depth:frame.depthTexture,beam:0,quality:.7,storm:1,noiseMap:null,lampA:lamps[0],lampB:lamps[1],car:vec(),front:forward(1),reflection:new T.Matrix4(),pool:pool.texture,panorama:cube.texture,frame:frame.texture,emberA:new T.Vector4(0,0,0,0),emberB:new T.Vector4(0,0,0,0),source:new T.Vector4(0,0,0,0),echo:new T.Vector4(0,0,0,0),trace:new T.Vector4(0,0,0,0)})
+ const G=uniforms({season:new T.Vector2(),climate:new T.Vector2(),lampGain:new T.Vector2(1,1),s0Tex:null,s1Tex:null,s2Tex:null,s0Proj:null,s1Proj:null,s2Proj:null,time:0,viewEye:camera.position,drive:vec(),pixel:0,streak:.018,inv:new T.Matrix4(),px:new T.Vector2(),jitter:0,lightScreen0:vec(),lightScreen1:vec(),depth:frame.depthTexture,beam:0,quality:.7,storm:1,noiseMap:null,lampA:lamps[0],lampB:lamps[1],car:vec(),front:forward(1),reflection:new T.Matrix4(),pool:pool.texture,panorama:cube.texture,frame:frame.texture,emberA:new T.Vector4(0,0,0,0),emberB:new T.Vector4(0,0,0,0),source:new T.Vector4(0,0,0,0),echo:new T.Vector4(0,0,0,0),trace:new T.Vector4(0,0,0,0)})
  Object.assign(G,uniforms({sakura:new T.Vector4(-2,0,0,0),cuts:Array.from({length:5},()=>new T.Vector4())}))
  const sakura=sakuraEffect(scene,camera,G)
  const quad=new T.PlaneGeometry(2,2)
@@ -73,13 +73,16 @@ export async function makeView(canvas){
   for(const strip of dry)strip.visible=true
  }
  const lastPos=vec(),lastDir=vec()
- function draw(t,player,storm,menu=false){
+ function draw(t,player,storm,menu=false,stats={}){
   G.time.value=t;G.storm.value=storm
   G.beam.value=menu?0:player.light
-  const stretch=Math.max(0,player.s-58)
-  const band=(stretch/420)%1
-  const season=(center)=>T.MathUtils.smoothstep(Math.cos((band-center)*Math.PI*2),.32,.76)
-  G.season.value.set(season(.31),season(.66))
+  // Crossfade into the next grove just before the guardian comes into view.
+  const stretch=menu?0:Math.max(0,player.s-1+45)
+  const i=Math.floor(stretch/217)%4,mix=T.MathUtils.smoothstep(stretch%217,0,30)
+  const weight=n=>i===n?mix:(i+3)%4===n?1-mix:0
+  const moon=stats.moon||0
+  G.season.value.set(weight(2),weight(1))
+  G.climate.value.set(weight(3),T.MathUtils.smoothstep(Math.min(moon,15-moon),0,1.15))
   const alpha=((player.s-14)%24+24)%24
   G.lampGain.value.set(1-T.MathUtils.smoothstep(alpha,15,24),T.MathUtils.smoothstep(alpha,0,9))
   G.front.value.copy(player.dir)
@@ -96,7 +99,7 @@ export async function makeView(canvas){
   if(G.beam.value>0&&(lastPos.distanceToSquared(G.car.value)>.004||lastDir.dot(player.dir)<.9997)){
     shadowPass();lastPos.copy(G.car.value);lastDir.copy(player.dir)
   }
-  rainMeshes.follow(player.s)
+  rainMeshes.follow(player.s,G.climate.value.x)
   for(const r of rainMeshes)r.visible=false
   reflect()
   for(const r of rainMeshes)r.visible=true

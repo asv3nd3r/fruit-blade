@@ -4,11 +4,12 @@ export function controls(canvas,player,settings,actions){
  let input={x:0,y:0,crouch:false,run:false,focus:false}
  const keys=new Set()
  let focus=false,toggle=false,stick=null,sx=0,sy=0,queue=0
+ let selection=0
  let drag=null,active=false,locked=false,duck=false,burst=false
  const touch=matchMedia('(pointer:coarse)').matches
  document.body.classList.toggle('touch',touch)
  function release(){
-  keys.clear();focus=toggle=duck=burst=false;stick=drag=null;sx=sy=queue=0
+  selection=0;keys.clear();focus=toggle=duck=burst=false;stick=drag=null;sx=sy=queue=0
   $('stick').firstElementChild.style.transform='';$('focus').classList.remove('held');$('duck').classList.remove('held')
  }
  // One pending press at most. A held button never refreshes the buffer.
@@ -28,13 +29,19 @@ export function controls(canvas,player,settings,actions){
    if(active)actions.pause()
   }
  })
- const keylist=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyQ','KeyE','KeyR','KeyF','KeyM','KeyP','KeyC','ShiftLeft','ShiftRight','KeyH','Escape']
+ const keylist=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyQ','KeyE','KeyR','Digit1','Digit2','Digit3','KeyF','KeyM','KeyP','KeyC','ShiftLeft','ShiftRight','KeyH','Escape']
  const requestBurst=()=>{if(active)burst=true}
  $('sakura').onpointerdown=requestBurst
  $('sakura').onclick=e=>{if(e.detail===0)requestBurst()}
  window.addEventListener('keydown',e=>{
    const k=e.code
    if(e.metaKey||e.altKey||e.ctrlKey)return
+   const digit=/^(?:Digit|Numpad)[123]$/.test(k)?+k.slice(-1):0
+   if(digit&&!e.repeat){
+    if(active){selection=digit;e.preventDefault()}
+    else if(actions.offer?.(digit))e.preventDefault()
+    return
+   }
    if(!active){
     if(e.target.matches('input[type="text"]')){
      if(k==='Escape')e.target.blur()
@@ -124,6 +131,7 @@ export function controls(canvas,player,settings,actions){
   input.y=clamp(key('KeyW')-key('KeyS')+sy,-1,1)
   input.crouch=keys.has('KeyC')||duck
   input.focus=focus||toggle
+  input.item=selection;selection=0
   input.burst=burst;burst=false
   input.run=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(sx,sy)>.91
   input.slash=queue>0
@@ -132,7 +140,7 @@ export function controls(canvas,player,settings,actions){
   if(hor||ver)player.look(hor,ver,dt*(input.focus?1.24:1.92))
   return input
  }
- return {read,touch,get locked(){return locked},swung(){queue=0},
+ return {read,touch,select(id){if(active)selection=id},get locked(){return locked},swung(){queue=0},
   play(){release();active=true;canvas.focus({preventScroll:true});capture()},
   pause(){active=false;release();if(document.pointerLockElement===canvas)document.exitPointerLock?.();locked=false}
  }

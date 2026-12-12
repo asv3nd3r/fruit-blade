@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {makeRelics} from './relics.js'
 
 const {PI,cos,sin,min,max,sqrt}=Math
 const vec=(...v)=>new T.Vector3(...v)
@@ -161,10 +162,14 @@ function flowerSword(){
    bead(p.x,p.y-.0018,p.z,.0045,.0022,.0045,aqua,3)
    line([petal(a,.035,-.007),petal(a,.043,-.007),petal(a,.054,-.007)],.0011,gold)
  }
- // Lacquered grip and alternating diagonal silk bindings.
- band(-.168,.023,.315,red,2)
  band(-.012,.037,.012,copper);band(-.019,.032,.006,gold)
  band(-.028,.027,.014,ink,1);band(-.033,.027,.003,aqua,3)
+ return finish()
+}
+function fist(){
+ const {band,bead,line,finish}=craft()
+ // The same grip and glove connect all three gifts to the sleeve.
+ band(-.168,.023,.315,red,2)
  for(let j=0;j<18;j++){
    const y=-.04-j*.016
    for(const f of [-1,1]){
@@ -227,16 +232,16 @@ function brush({scene,camera,G}){
  const count=36,rows=6,geo=new T.PlaneGeometry(1,1,count,rows)
  const pos=geo.attributes.position
  pos.setUsage(T.DynamicDrawUsage)
- const strength={value:0},stamp={value:0}
+ const strength={value:0},stamp={value:0},gift={value:1}
  const mat=new T.ShaderMaterial({
-   uniforms:{time:G.time,noiseMap:G.noiseMap,strength,stamp,sakura:G.sakura},
+   uniforms:{time:G.time,noiseMap:G.noiseMap,strength,stamp,sakura:G.sakura,gift},
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,
    vertexShader:`
      varying vec2 U;
      void main(){U=uv;gl_Position=projectionMatrix*vec4(position,1.);}`,
    fragmentShader:`
      varying vec2 U;
-     uniform float time,strength,stamp;
+     uniform float time,strength,stamp,gift;
      uniform vec4 sakura;
      uniform sampler2D noiseMap;
      void main(){
@@ -255,6 +260,13 @@ function brush({scene,camera,G}){
        vec3 rgb=vec3(.044,.87,1.42)*sweep+vec3(.63,2.07,2.9)*lines;
        rgb+=vec3(.058,.29,.42)*exp(-abs(s)*8.);
        if(sakura.x>-.43&&sakura.x<.2)rgb=rgb.bgr*vec3(1.6,.44,1.)+vec3(.2,.04,.75)*sweep;
+       else if(gift>2.5){
+         float spark=exp(-120.*abs(s-.19-.04*sin(41.*age)-.071*hairs));
+         rgb=vec3(1.57,.48,.024)*sweep+vec3(2.71,1.75,.34)*(lines+spark);
+       }else if(gift>1.5){
+         float breeze=exp(-63.*abs(s-.13-.05*cos(age*9.)))+.6*exp(-56.*abs(s-.32-.04*cos(age*13.)));
+         rgb=vec3(.016,1.23,.54)*sweep+vec3(.42,2.62,1.56)*(lines+.5*breeze);
+       }
        gl_FragColor=vec4(rgb*strength*taper*(1.-.71*age),1.);
      }`
  })
@@ -263,10 +275,10 @@ function brush({scene,camera,G}){
  camera.layers.enable(14);ribbon.layers.set(14)
  ribbon.frustumCulled=false;ribbon.renderOrder=48;ribbon.visible=false
  scene.add(ribbon)
- return (t,phase,power,lens,sample,start,end)=>{
+ return (t,phase,power,lens,sample,start,end,id)=>{
    ribbon.visible=power>.001
    if(!ribbon.visible)return
-   strength.value=power;stamp.value=t
+   strength.value=power;stamp.value=t;gift.value=id
    const head=min(phase,.535),duration=min(.224,head-.197)
    for(let i=0;i<=count;i++){
      sample(head-duration*i/count)
@@ -308,24 +320,35 @@ export function swordRig(api){
  const {handScene,camera,G}=api
  const pulse={value:0},focus={value:0}
  const mat=new T.ShaderMaterial({vertexShader:vs,fragmentShader:surface,uniforms:{...G,pulse,focus}})
- const rig=new T.Group(),sword=new T.Mesh(flowerSword(),mat),arm=new T.Mesh(sleeve(),mat)
+ const rig=new T.Group(),sword=new T.Group(),blade=new T.Mesh(flowerSword(),mat),arm=new T.Mesh(sleeve(),mat)
+ const gifts=makeRelics(craft,mat)
  handScene.add(rig);rig.add(sword,arm)
+ sword.add(blade,new T.Mesh(fist(),mat),gifts.group)
  const trail=brush(api)
  const h=vec(),tip=vec(),along=vec(),across=vec(),normal=vec(),basis=new T.Matrix4()
  const elbow=vec(),target=vec(),worldTip=vec(),key=new Float32Array(7)
- return function pose(p,t,movement=1,phase=-1){
+ let equipped=1,switched=-1
+ return function pose(p,t,movement=1,phase=-1,id=1,charged=true){
    const f=focus.value=p.aim||0,r=(p.sprint||0)*movement
    const steps=p.step||0,walk=movement*(1-.83*f)*(p.bob||0)
    const z=Math.tan(camera.fov*PI/360)/K
    const aspect=camera.aspect,narrow=sat((1.64-aspect)/1.21)
    const k=K*min(2.1,aspect),scale=(1-.195*narrow)*(1-.07*f)
-   const path=p.side===-1?left:right
+   // Combat spends thunder on contact. Let the heavy swing finish before
+   // drawing the katana, with electricity extinguished at impact.
+   if(equipped===3&&id===1&&!charged&&phase>=.30)id=3
+   const path=id===1?(p.side===-1?left:right):gifts.keys(id,p.side)
+   if(equipped!==id){switched=t;equipped=id}
+   const draw=movement*(id===3&&!charged&&phase>=.30?step(.76,1,phase):
+     (1-step(0,.22,t-switched))*(1-step(0,.19,phase)))
+   blade.visible=id===1
    const centerBias=path===left?.044*narrow*narrow:-.015*(1-narrow)
    const power=step(.197,.323,phase)*(1-step(.51,.72,phase))
    const amount=1-step(.0,.18,phase)+step(.73,1,phase)
    const dx=(.015*sin(t*1.91)*movement+.021*sin(steps)*walk-.47*(p.driftX||0)*movement)*amount
    const dy=(.012*sin(t*1.68)*movement+.026*cos(steps*2)*walk+.35*(p.driftY||0)*movement-.036*(p.land||0)*movement)*amount
    pulse.value=power*.92+(p.flash||0)*.54
+   gifts.update(id,t,phase,narrow,draw,movement,charged)
    rig.position.copy(camera.position);rig.quaternion.copy(camera.quaternion)
    rig.scale.set(.399*z,.399*z,.399)
    function sample(u){
@@ -339,11 +362,18 @@ export function swordRig(api){
      }
      const idle=1-step(0,.18,u)+step(.735,1,u)
      const center=centerBias*(1-step(.0,.134,Math.abs(u-.35)))
-     const gx=key[1]+(.149*narrow+.051*f+.025*r)*idle+dx+center
-     const gy=key[2]+(.031*narrow-.101*f-.082*r)*idle+dy
-     const tx=key[3]+(.068*narrow+.056*f+.177*r)*idle+dx*1.59+center
-     const ty=key[4]-(.103*narrow+.214*f+.37*r)*idle+dy*1.55
+     const gx=key[1]+((id===1?.149:-.057)*narrow+.051*f+.025*r)*idle+dx+center+.12*draw
+     const gy=key[2]+(.031*narrow-.101*f-.082*r)*idle+dy-.62*draw
      h.set(gx*k,gy*K,-1).multiplyScalar(key[5])
+     if(id!==1){
+       const a=key[3]+draw*.5+dy*.85,reach=id===2?.39:.42
+       along.set(sin(a),cos(a),-key[4]).normalize()
+       across.set(cos(a),-sin(a),0).applyAxisAngle(along,key[6])
+       tip.copy(h).addScaledVector(along,scale*reach*gifts.group.scale.y)
+       return
+     }
+     const tx=key[3]+(.068*narrow+.056*f+.177*r)*idle+dx*1.59+center
+     const ty=key[4]-(.103*narrow+.214*f+.37*r)*idle+dy*1.55-.41*draw
      tip.set(tx*k,ty*K,-1)
      const dot=tip.dot(h),d=tip.lengthSq()
      tip.multiplyScalar((dot+sqrt(max(0,dot*dot+d*((L*scale)**2-h.lengthSq()))))/d)
@@ -361,7 +391,7 @@ export function swordRig(api){
    arm.scale.set(scale,target.length()/.445,scale)
    arm.quaternion.setFromUnitVectors(up,target.normalize())
    worldTip.copy(tip).multiply(rig.scale).applyQuaternion(rig.quaternion).add(rig.position)
-   trail(t,phase,power,z,sample,h,tip)
+   trail(t,phase,power,z,sample,h,tip,id)
    return worldTip
  }
 }

@@ -11,7 +11,7 @@ if(!offline){
 <meta property="og:type" content="website">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="Fruit Blade · Route 217">
-<meta property="og:description" content="Slice fruit in midair on a rainy mountain pass in Japan. The farther you run, the faster it comes. Play in your browser.">
+<meta property="og:description" content="Run through four seasons on Route 217. Dodge obstacles, slice fruit and face a guardian every 217 meters. Play in your browser.">
 <meta property="og:image" content="${url}preview.jpg">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="1080">
@@ -30,7 +30,7 @@ let scripts='/* '+license+' */\n'
 if(offline){
  const data={}
  for(const f of readdirSync('docs/assets').sort()){
-  const type=f.endsWith('.webp')?'image/webp':f.endsWith('.mp3')?'audio/mpeg':null
+  const type=f.endsWith('.webp')?'image/webp':f.endsWith('.mp3')?'audio/mpeg':f.endsWith('.png')?'image/png':null
   if(type)data[f]='data:'+type+';base64,'+readFileSync('docs/assets/'+f).toString('base64')
  }
  scripts+='window._files='+JSON.stringify(data)+';\n'

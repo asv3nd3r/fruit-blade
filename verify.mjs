@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import './verify-trail.mjs'
+import './verify-journey.mjs'
 import {statSync,readFileSync} from 'node:fs'
 import {Group,PerspectiveCamera,Scene} from 'three'
 import {mission} from './combat.js'

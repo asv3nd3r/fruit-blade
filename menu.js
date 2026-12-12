@@ -27,6 +27,7 @@ function keys(touch){
   [tr('Бег','Sprint'),tr('Стик до упора','Push stick to the edge')],
   [tr('Обзор','Look'),tr('Свайп по сцене','Drag on the scene')],
   [tr('Взмах','Slice'),tr('Кнопка с мечом','Sword button')],
+  [tr('Смена дара','Switch gift'),tr('Значки даров','Gift icons')],
   [tr('Удар сакуры','Sakura Burst'),tr('Цветок','Flower button')],
   [tr('Замедление','Slow motion'),tr('Песочные часы','Hourglass')],
   [tr('Прыжок и приседание','Jump and crouch'),tr('Стрелки ↑ / ↓','Arrows ↑ / ↓')],
@@ -36,6 +37,7 @@ function keys(touch){
   [tr('Обзор','Look'),tr('Мышь или стрелки','Mouse or arrow keys')],
   [tr('Бег','Sprint'),tr('Удерживай Shift','Hold Shift')],
   [tr('Взмах','Slice'),tr('ЛКМ или E','Left click or E')],
+  [tr('Смена дара','Switch gift'),'1 / 2 / 3'],
   [tr('Удар сакуры','Sakura Burst'),'R'],
   [tr('Замедление','Slow motion'),tr('Удерживай ПКМ или нажми Q','Hold right click or toggle Q')],
   [tr('Прыжок / присесть','Jump / crouch'),tr('Пробел / C','Space / C')],
@@ -97,8 +99,16 @@ export function menus(control,audio,actions){
   $('keys').append(hint)
   const special=document.createElement('p')
   special.style.cssText=hint.style.cssText
-  special.textContent=tr('Попадание даёт 5% заряда, точный взмах — 10%. Когда цветок раскроется, удар сакуры разрежет все фрукты в воздухе. Работает даже после промаха.','A hit charges the flower by 5%, a perfect swing by 10%. When it blooms, use Sakura Burst to slice every airborne fruit, even while recovering from a miss.')
+  special.textContent=tr('Катана даёт 5% заряда за попадание и 10% за точный взмах. Золотой юдзу даёт ещё 20%. Полный цветок разрежет все обычные плоды или снимет одну метку босса.','A katana hit adds 5% Sakura charge, a perfect swing 10%. A golden yuzu adds 20%. A full flower clears all ordinary fruit or breaks one guardian seal.')
   $('keys').append(special)
+  for(const text of [
+   tr('Пропускай чёрные плоды с крестом. Перепрыгивай волны Дарумы и повторяй ритм фонарей дракона. Следуй за лисой, чтобы вернуть здоровье.','Let black fruit marked with a cross pass. Jump over Daruma’s waves and follow the dragon’s lanterns. Follow the fox to heal.'),
+   tr('После двух попаданий по тебе выбранный дар уснёт. Три точных взмаха катаной подряд его пробудят. Молоту нужно пять точных взмахов для нового заряда.','After you take two hits, your equipped gift goes dormant. Three perfect katana swings in a row wake it. Five perfect swings recharge the mallet.'),
+   tr('Маршрут дня меняется в полночь по UTC. В новом забеге дары нужно открыть заново.','The daily course resets at midnight UTC. Unlock the gifts anew on each run.')
+  ]){
+   const p=document.createElement('p')
+   p.style.cssText=hint.style.cssText;p.textContent=text;$('keys').append(p)
+  }
  }
  fillKeys()
  $('controls').onclick=()=>sheet('keys');$('settings').onclick=()=>sheet('prefs');$('back').onclick=back
@@ -177,7 +187,7 @@ export function menus(control,audio,actions){
   $('title').hidden=!home;$('state').hidden=home
   $('stamp').textContent=home?tr('Перевал 217   /   Гумма, Япония','Route 217   /   Gunma, Japan'):stats.free?tr('Прогулка','Free roam'):tr('Перевал 217   /   ','Route 217   /   ')+meters+tr(' м',' m')
   $('state').textContent=pause?tr('Пауза','Paused'):tr('Итоги','Run over')
-  $('copy').textContent=home?tr('Разрезай фрукты на лету. Чем дальше бежишь, тем чаще они выскакивают из кустов и из-за поворотов.','Slice the fruit midair. The farther you run, the more fruit comes flying out of the bushes and around the bends.'):
+  $('copy').textContent=home?tr('Разрезай фрукты и обходи ловушки на маршруте дня. Каждые 217 м тебя ждёт хранитель. Первые две победы откроют новые дары.','Slice fruit and dodge obstacles on today’s course. A guardian awaits every 217 m. Beat the first two to unlock their gifts.'):
    stats.free?tr('Пройдено ','Distance ')+meters+tr(' м',' m'):
     tr('Счёт ','Score ')+stats.score+'   ·   '+tr('Разрезано ','Sliced ')+stats.kills+'   ·   '+tr('Лучшая серия ','Best combo ')+stats.bestCombo
   $('record').hidden=(!best.score&&!best.distance)||stats.free

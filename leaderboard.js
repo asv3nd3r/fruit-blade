@@ -40,7 +40,7 @@ export function leaderboard(open,play){
  const tabs=Array.from(document.querySelectorAll('button[data-board]'))
  const field=$('nick'),form=$('scoreForm'),receipt=$('receipt'),hint=$('postHint')
  let linked=new URL(location.href).searchParams.get('board')
- let period=periods.includes(linked)?linked:'weekly'
+ let period=periods.includes(linked)?linked:'daily'
  let attempt,mode,requestId=0
  const button=$('rankingButton')
  button.hidden=false
@@ -124,7 +124,7 @@ export function leaderboard(open,play){
  }
  const disclosure=()=>tr('Ник и результат увидят другие игроки.','Your nickname and score will be public.')
  field.oninput=()=>{field.removeAttribute('aria-invalid');hint.textContent=disclosure()}
- receipt.onclick=()=>{period='weekly';open()}
+ receipt.onclick=()=>{period='daily';open()}
  form.onsubmit=async event=>{
   event.preventDefault()
   if(mode!=='fail'||form.hidden||field.disabled||!attempt)return
@@ -138,9 +138,9 @@ export function leaderboard(open,play){
   if(data.accepted){
    form.hidden=true
    receipt.hidden=false
-   const rank=data.rank?.weekly
+   const rank=data.rank?.daily
    receipt.querySelector('span').textContent=rank?
-    (data.newBest?.weekly?tr('Твой рекорд за неделю','Your weekly best'):tr('За неделю','This week'))+' · #'+format(rank):
+    (data.newBest?.daily?tr('Твой рекорд за день','Your daily best'):tr('Сегодня','Today'))+' · #'+format(rank):
     tr('Открыть рейтинг','View leaderboard')
    hint.textContent=''
    if($('panel').hidden)receipt.onclick()

@@ -7,6 +7,11 @@ import {Sound} from './audio.js'
 import {swordRig} from './field.js'
 import {mission} from './combat.js'
 import {burstPose,impactAt} from './sakura.js'
+import {guardians} from './guardians.js'
+import {trail} from './trail.js'
+import {makeFruits} from './fruits.js'
+import {curseFruit} from './curse.js'
+import {journeyUI} from './journey-ui.js'
 import {controls} from './input.js'
 import {menus,config,saveBest} from './menu.js'
 const $=id=>document.getElementById(id)
@@ -14,6 +19,7 @@ const canvas=$('game')
 const {sin,cos,exp,max,min,atan2,abs,PI}=Math
 const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v}
 const cells=Array.from($('cells').children)
+let journey
 const flower=$('sakura'),petals=[...flower.querySelectorAll('.petals use')]
 function chargeMeter(st){
  flower.hidden=st.free
@@ -58,21 +64,22 @@ function status(player,st,control,elapsed,hidden){
  $('info').classList.toggle('bloom',burst)
  let message=recovering?tr('Промах','Miss'):st.precise>0?tr('Точно!  ×3','Perfect!  ×3'):player.aim>.63?tr('Замедление','Slow motion'):''
  if(burst)message=released?
-  tr('Разрезано '+st.burstCount,st.burstCount+' sliced')+'  ·  +'+st.burstPoints.toLocaleString(document.documentElement.lang):
+  (st.boss?tr('Метка снята','Seal broken'):tr('Разрезано '+st.burstCount,st.burstCount+' sliced'))+'  ·  +'+st.burstPoints.toLocaleString(document.documentElement.lang):
   tr('Удар сакуры','Sakura Burst')
  $('info').style.opacity=message?'1':'0'
  if(message)set('info',message)
  let hint=''
- if(st.emptyCue>0)hint=tr('Дождись фруктов','Wait for fruit')
+ if(st.emptyCue>0)hint=st.boss?tr('Дождись хранителя','Wait for the guardian'):tr('Дождись фруктов','Wait for fruit')
  else if(st.readyCue>0)hint=control.touch?
    tr('Удар сакуры готов  ·  Нажми на цветок','Sakura Burst ready  ·  Tap the flower'):
    tr('Удар сакуры готов  ·  Нажми R','Sakura Burst ready  ·  Press R')
- else if(elapsed<7.5&&kills===0){
+ else if(elapsed<7.5&&kills===0&&!st.trail&&!st.boss){
   if(free)hint=control.touch?tr('Слева движение  ·  Справа обзор','Left to move  ·  Right to look'):
     tr('WASD  Идти   ·   Shift  Бег   ·   F  Фонарь   ·   H  Интерфейс','WASD  Move   ·   Shift  Run   ·   F  Light   ·   H  HUD')
   else hint=control.touch?tr('Слева движение  ·  Нажми на меч, когда кольцо станет золотым','Move on the left  ·  Tap the sword when the ring turns gold'):
     tr('WASD  Идти   ·   Shift  Бег   ·   Q  Замедление\nНажми ЛКМ или E, когда кольцо станет золотым','WASD  Move   ·   Shift  Run   ·   Q  Slow motion\nClick or press E when the ring turns gold')
  }
+ hint=journey.update(st,control,hint)
  if(hint)set('note',hint)
  $('note').style.opacity=hint?'1':'0'
  const marker=$('bearing')
@@ -93,11 +100,26 @@ function status(player,st,control,elapsed,hidden){
 }
 async function launch(){
  const api=await makeView(canvas),audio=new Sound(config)
- const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api),ai=mission(api,audio)
+ const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api)
+ const models=makeFruits(api)
+ api.player=player
+ api.trail=trail(api)
+ api.curse=curseFruit()
+ const actors=guardians(api,models)
+ const ai=mission(api,audio,models)
  let mode='menu',elapsed=0,t=0,frameStart=0,hidden=false,redraw=true
  let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,budget=0
  let lastFrame=0
  const actions={
+  offer(id){
+   if(mode!=='shrine')return false
+   if(ai.equip(id)){
+    ai.stats.shrine=false
+    $('shrine').hidden=true
+    go('play')
+   }
+   return true
+  },
   lamp(){player.light=1-player.light;audio.tick()},
   hide(){hidden=!hidden},
   mute(){audio.mute();menu.syncSound()},
@@ -117,10 +139,15 @@ async function launch(){
  }
  const control=controls(canvas,player,config,actions)
  const menu=menus(control,audio,actions)
+ journey=journeyUI(control,actions)
  function go(next,freshRun=false){
   mode=next;redraw=true;frameStart=0
   if(mode!=='play'){control.pause();audio.pause()}
   if(mode==='pause'||mode==='fail')saveBest(ai.stats,player.distance)
+  if(next==='shrine'){
+   journey.reveal(ai.stats)
+   return
+  }
   menu.show(mode,ai.stats,elapsed,Math.floor(player.distance),freshRun)
   if(mode==='play'){control.play();audio.start(ai.stats.free,freshRun)}
  }
@@ -130,8 +157,8 @@ async function launch(){
   go(home?'menu':'play',true)
  }
  function weather(){
-  if(t>=stormAt){
-   stormStart=t;thunderAt=t+2.36;stormAt=t+16+11*Math.random()
+  if(t>=stormAt&&ai.stats.season!==3){
+   stormStart=t;thunderAt=t+2.36;stormAt=t+(ai.stats.season?24:13)+11*Math.random()
   }
   if(t>=thunderAt){thunderAt=Infinity;if(mode==='play')audio.thunder()}
   const x=t-stormStart
@@ -141,6 +168,7 @@ async function launch(){
   const home=mode==='menu',playing=mode==='play'
   const movement=config.motion?1:0
   const buttons=playing?control.read(dt):null
+  if(playing&&buttons.item)ai.equip(buttons.item)
   if(playing&&buttons.burst&&ai.burst(player))control.swung()
   const realDt=dt
   if(playing)dt=ai.worldDelta(realDt)
@@ -148,6 +176,16 @@ async function launch(){
   if(playing){
    if(!ai.stats.dead){
     elapsed+=realDt
+    if(ai.stats.boss){
+     // Hold the checkpoint while still allowing jumps, looking and slow motion.
+     buttons.x=buttons.y=0
+     const b=ai.stats.boss
+     if(b.phase==='intro'){
+      const a=heading(player.s)-player.yaw
+      player.yaw+=atan2(sin(a),cos(a))*(1-exp(-dt*6))
+      player.pitch*=exp(-dt*6)
+     }
+    }
     // Substeps keep road contacts and jumps stable when the renderer is busy.
     for(let left=dt;left>1e-6;left-=1/100)player.update(min(.01,left),buttons,movement,elapsed)
    }
@@ -156,15 +194,18 @@ async function launch(){
   if(home||playing)ai.update(dt,t,player,home)
   if(playing)audio.update(player,ai.stats)
   api.sakura.update(ai.stats.burstAge,config)
+  actors.update(home?null:ai.stats.boss,player,t)
+  if(ai.stats.cursed)api.curse.animate(t)
   if(!home){
    if(playing&&buttons.slash&&ai.swing(player))control.swung()
-   pose(player,t,movement,burstPose(ai.stats))
+   pose(player,t,movement,burstPose(ai.stats),ai.stats.item,ai.stats.bolt===5)
   }
-  api.draw(t,player,weather(),home)
+  api.draw(t,player,weather(),home,ai.stats)
   if(playing){
    const st=ai.stats
    status(player,st,control,elapsed,hidden)
    if(st.done)go('fail')
+   else if(st.shrine)go('shrine')
   }
  }
  function loop(ms){

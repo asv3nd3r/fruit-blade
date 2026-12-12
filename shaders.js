@@ -1,7 +1,7 @@
 // Linear-light shading. The road is a dielectric aggregate under a thin water coat.
 export const common=`
 uniform float time,storm,beam,quality;
-uniform vec2 season, lampGain;
+uniform vec2 season, climate, lampGain;
 uniform vec4 source, echo, trace, emberA, emberB;
 vec3 cold=vec3(.062,.72,1.);
 vec3 flare(vec3 p){
@@ -28,7 +28,7 @@ vec3 mist(vec3 x,vec3 c){
  vec3 d=x-cameraPosition;
  float r=length(d);
  float a=1.-exp(-.021*r*(.082+smoothstep(1.,35.,r))*(.62+.75*fb(x.xz*.14+vec2(-time*.19,x.y*.2))));
- return mix(c,(vec3(.031,.076,.152)+vec3(.037,.007,-.018)*season.x+vec3(.039,.014,.051)*season.y)*storm*(.77+.36*sat(x.y*.2)),a);
+ return mix(c,(vec3(.031,.076,.152)+vec3(.037,.007,-.018)*season.x+vec3(.039,.014,.051)*season.y+vec3(.084,.119,.155)*climate.x+vec3(.29,-.035,-.08)*climate.y)*storm*(.77+.36*sat(x.y*.2)),a);
 }
 
 vec3 side(){return normalize(vec3(-front.z,0.,front.x));}
@@ -259,7 +259,18 @@ void main(){
  vec2 uv=vec2(.25+atan(d.x,-d.z)/3.141593,.104+asin(d.y)*1.19);
  vec3 c=texture2D(vista,vec2(uv.x,clamp(uv.y,.002,.998))).rgb;
  c=mix(c,vec3(.15,.235,.33),smoothstep(.85,1.45,uv.y));
- gl_FragColor=vec4(c*c*(vec3(1.22,1.39,1.63)+vec3(1.31,.14,-.13)*season.x+vec3(1.50,.10,.44)*season.y)*storm,1.);
+ vec3 sky=c*c*(vec3(1.22,1.39,1.63)+vec3(1.31,.14,-.13)*season.x+vec3(1.50,.10,.44)*season.y)*storm;
+ if(climate.y>0.){
+  // World-space disc in the sky pass, occluded by the mountain canopy.
+  vec3 axis=normalize(vec3(.48,.43,-.92));
+  float r=length(d-axis);
+  float craters=fb(d.xy*57.);
+  float streaks=fb(d.xy*vec2(7.,61.)+vec2(time*.14,0.));
+  float disc=(1.-smoothstep(.075,.077,r))*(.74+craters)*(.7+.6*streaks);
+  vec3 fire=vec3(1.8,.24,.066)*disc+vec3(.51,.033,.009)*exp(-5.6*r);
+  sky=mix(sky,sky*vec3(1.38,.68,.46)+fire,climate.y);
+ }
+ gl_FragColor=vec4(sky,1.);
 }`
 export const plantVS=`
 uniform float time;
@@ -302,8 +313,8 @@ void main(){
  float exposed=smoothstep(.16,1.72,P.y)*smoothstep(.34,.66,patchiness+.09);
  vec3 red=vec3(.75,.088,.012)+vec3(.56,.25,.017)*patchiness;
  vec3 blossom=vec3(1.,.39,.54)+vec3(.22,.49,.48)*patchiness;
- vec3 pigment=red*season.x+blossom*season.y;
- float a=(season.x+season.y)*exposed;
+ vec3 pigment=red*season.x+blossom*season.y+climate.x*vec3(.91,1.34,1.76);
+ float a=(season.x+season.y+climate.x)*exposed;
  radiance=radiance*(1.-.75*a)+exposed*pigment*(.023+sil*sil*.38+dot(radiance,vec3(.94,1.4,.91)))*tint.y;
  #endif
  gl_FragColor=vec4(mist(P,radiance),1.);

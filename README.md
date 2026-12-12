@@ -1,6 +1,6 @@
 # Fruit Blade
 
-[**Play in your browser →**](https://asv3nd3r.github.io/fruit-blade/?lang=en) · [Controls](#controls) · [How it works](#how-it-works) · [Development](#development)
+[**Play in your browser →**](https://asv3nd3r.github.io/fruit-blade/?lang=en) · [Weekly leaderboard](https://asv3nd3r.github.io/fruit-blade/?lang=en&board=weekly) · [Controls](#controls) · [How it works](#how-it-works) · [Development](#development)
 
 I started with a rainy night on a mountain road in Gunma, Japan. Then I wondered what would happen if a watermelon jumped out of the bushes.
 
@@ -15,6 +15,14 @@ Choose **Start run**. The first watermelon comes in alone. Farther up the pass, 
 Hold the slice button for a flurry of swings, or wait for the center marker to light up and tap once. A perfectly timed slice earns **3×** the base score. Chain ten slices together for a **10×** combo multiplier. At that point, a single perfect cut is worth **3,000 points**.
 
 For a quieter trip, choose **Free roam**. You can explore the pass without incoming fruit. Turn down the music and effects in **Sound** to hear just the rain and the forest.
+
+## Leaderboard
+
+Open the gold trophy to see the top ten for [today](https://asv3nd3r.github.io/fruit-blade/?lang=en&board=daily), [this week](https://asv3nd3r.github.io/fruit-blade/?lang=en&board=weekly) or [all time](https://asv3nd3r.github.io/fruit-blade/?lang=en&board=all). Your own place appears even if you finish outside the top ten. Days start at midnight UTC and weeks start on Monday.
+
+Finish a run with at least 100 points, enter a nickname and choose **Post score**. Each board keeps your highest score for that period. Distance breaks ties. You can skip posting and play again. Pausing, leaving a run and playing Free roam never publish scores.
+
+The game uses [Unbase](https://www.unbase.dev/docs/leaderboards) for rankings. It sends a random browser ID when you start a run or open the leaderboard. Posting shares your nickname, points and distance publicly. The server also checks your elapsed time and fruit count. Your browser remembers your ID and last submitted nickname. Clearing site data or switching browsers gives you a new identity.
 
 ## Controls
 
@@ -51,10 +59,10 @@ npm start
 
 Open [the development server](http://127.0.0.1:4217/). Set `PORT` to use a different port. Reloading the page rebuilds the JavaScript bundle.
 
-- `npm test` checks movement over five kilometers, road continuity, field of view, sound cues and music transitions.
+- `npm test` checks movement over five kilometers, road continuity, field of view, audio and leaderboard behavior without posting live scores.
 - `npm run build` rebuilds the static site in `docs/`. GitHub Pages serves this directory from `main`. Commit the rebuilt files alongside source changes.
 
-All runtime assets ship with the game. No API keys are required to play or build it.
+The local build and offline export work without any service credentials. Only the published site contacts the shared leaderboard. To run a separate competition, apply [leaderboard.json](leaderboard.json) to your own Unbase project with your site's origin, use its **publishable** key in [ranking.js](ranking.js), and update the site check in [leaderboard.js](leaderboard.js). Keep the owner key out of the browser and the repository.
 
 ## Credits
 

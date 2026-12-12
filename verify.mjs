@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import {statSync} from 'node:fs'
+import {statSync,readFileSync} from 'node:fs'
 import {PerspectiveCamera} from 'three'
 import {Motor,runSpeed,walkSpeed} from './motor.js'
 import {point,heading,shoulder} from './course.js'
 import {autoTrack,Score,tracks,trackModes} from './score.js'
 import {clips} from './clips.js'
+import {nickname,periods,ranking} from './ranking.js'
 
 assert.equal(runSpeed,5.64*1.20)
 assert.equal(walkSpeed,2.88)
@@ -91,3 +92,54 @@ await Promise.resolve()
 await advance(100)
 assert.equal(score.current.name,'crossing')
 console.log(Object.keys(clips).length+' sound cues, music transitions, retries, free roam and manual selection verified.')
+
+// Test the complete score flow with an in-memory player and no network access.
+const rules=JSON.parse(readFileSync('leaderboard.json','utf8'))
+assert.deepEqual(rules.boards.map(board=>board.slug),periods)
+for(const board of rules.boards){
+ assert.equal(board.keep,'best')
+ assert.deepEqual(board.sort,[['score','desc'],['distance','desc']])
+}
+assert.equal(nickname('  Ниндзя    217  '),'Ниндзя 217')
+for(const invalid of ['    ','<script>','one/two','x'.repeat(21)])assert.equal(nickname(invalid),'')
+const memory=new Map()
+const storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}
+const history=[]
+const request=async (url,options)=>{
+ const route=new URL(url)
+ const body=options.body&&JSON.parse(options.body)
+ assert.match(options.headers.apikey,/^unbase_\w+\.pk\./)
+ assert.equal(options.headers.authorization,undefined)
+ history.push({route,body})
+ const json=data=>({ok:true,json:async()=>data})
+ if(route.pathname.endsWith('/start'))return json({token:'attempt-'+history.length})
+ if(route.pathname.endsWith('/submit'))return json({accepted:true,rank:{weekly:14}})
+ if(route.pathname.endsWith('/around'))return json({rows:[{rank:13},{rank:14,me:true},{rank:15}]})
+ return json({periodKey:'2026-W50',rows:Array.from({length:10},(_,i)=>({rank:i+1}))})
+}
+const board=ranking({storage,request})
+const firstAttempt=board.start(),nextAttempt=board.start()
+const stats={score:600,kills:3,done:true,free:false}
+for(const changes of [{score:0},{done:false},{free:true}])assert.equal(firstAttempt.finish({...stats,...changes},42,12),false)
+assert.equal((await firstAttempt.submit('Sam')).error,'no_run')
+assert.equal(nextAttempt.finish(stats,42.9,12.1),true)
+stats.score=800
+assert.equal(nextAttempt.finish(stats,88,14),false)
+assert.equal((await nextAttempt.submit('<Sam>')).error,'bad_name')
+assert.equal(history.length,2)
+const [sent,twin]=await Promise.all([nextAttempt.submit('Sam'),nextAttempt.submit('Sam')])
+assert.equal(sent.rank.weekly,14)
+assert.equal(twin.error,'no_run')
+assert.equal(history.length,3)
+assert.deepEqual(history[2].body,{token:'attempt-2',name:'Sam',values:{score:600,sliced:3,distance:42,seconds:13}})
+assert.deepEqual(Object.keys(history[2].body.values).sort(),rules.fields.map(f=>f.name).sort())
+const returning=ranking({request,storage})
+assert.equal(returning.name,'Sam')
+const result=await returning.list('weekly')
+assert.equal(result.mine.rank,14)
+assert.equal(history.at(-1).route.searchParams.get('device'),history[0].body.device)
+assert.equal(history.at(-1).route.searchParams.get('period'),'2026-W50')
+const disconnected=ranking({request:async()=>{throw Error('Offline')}})
+assert.equal((await disconnected.start().ticket).error,'network')
+assert.equal((await disconnected.list('daily')).error,'network')
+console.log('Leaderboard rules, player identity, opt-in submission, ranks beyond ten and offline handling verified.')

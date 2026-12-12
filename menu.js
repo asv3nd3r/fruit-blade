@@ -1,5 +1,6 @@
 import {tr,toggleLanguage} from './locale.js'
 import {trackModes} from './score.js'
+import {leaderboard} from './leaderboard.js'
 const $=id=>document.getElementById(id)
 const read=key=>{try{return JSON.parse(localStorage.getItem('fruit217/'+key))||{}}catch{return {}}}
 const store=(key,x)=>{try{localStorage.setItem('fruit217/'+key,JSON.stringify(x))}catch{}}
@@ -42,6 +43,7 @@ function keys(touch){
 }
 export function menus(control,audio,actions){
  let nested=false,previewId=0
+ const board=leaderboard(()=>sheet('leaders'),()=>{back();actions.start()})
  function stopPreview(){
   previewId++
   audio.stopPreview()
@@ -64,7 +66,8 @@ export function menus(control,audio,actions){
   nested=fromSettings
   const shown=!!active
   $('front').hidden=shown;$('panel').hidden=!shown
-  $('panelTitle').textContent=active==='keys'?tr('Управление','Controls'):active==='mix'?tr('Звук','Sound'):tr('Настройки','Settings')
+  $('panelTitle').textContent=active==='keys'?tr('Управление','Controls'):active==='mix'?tr('Звук','Sound'):active==='leaders'?tr('Рейтинг','Leaderboard'):tr('Настройки','Settings')
+  board.panel(active==='leaders')
   $('keys').hidden=active!=='keys';$('prefs').hidden=active!=='prefs'
   $('mix').hidden=active!=='mix';$('soundButton').disabled=active==='mix'
   if(active==='mix')soundLabel()
@@ -74,7 +77,9 @@ export function menus(control,audio,actions){
  }
  function back(){
   if($('panel').hidden)return false
+  const returnToBoard=!$('leaders').hidden
   sheet(nested?'prefs':null)
+  if(returnToBoard)$('rankingButton').focus({preventScroll:true})
   return true
  }
  function fillKeys(){
@@ -150,14 +155,19 @@ export function menus(control,audio,actions){
  }
  $('lamp').onclick=actions.lamp;$('pause').onclick=actions.pause
  $('start').onclick=actions.start;$('alt').onclick=actions.alt
- function show(mode,stats,elapsed,meters){
+ function show(mode,stats,elapsed,meters,freshRun=false){
   const play=mode==='play',home=mode==='menu',pause=mode==='pause'
   $('menu').hidden=play;$('hud').hidden=!play;$('damage').hidden=!play;$('touch').hidden=!play||!control.touch
+  board.show(mode,stats,meters,elapsed,freshRun)
   if(play){stopPreview();return}
   audio.free=!!stats.free
   audio.atHome=home
   $('language').hidden=!home
-  $('language').onclick=()=>{toggleLanguage();fillKeys();label();show(mode,stats,elapsed,meters)}
+  $('language').onclick=()=>{
+   const rankingOpen=!$('leaders').hidden
+   toggleLanguage();fillKeys();label();show(mode,stats,elapsed,meters)
+   if(rankingOpen)sheet('leaders')
+  }
   $('title').hidden=!home;$('state').hidden=home
   $('stamp').textContent=home?tr('Перевал 217   /   Гумма, Япония','Route 217   /   Gunma, Japan'):stats.free?tr('Прогулка','Free roam'):tr('Перевал 217   /   ','Route 217   /   ')+meters+tr(' м',' m')
   $('state').textContent=pause?tr('Пауза','Paused'):tr('Итоги','Run over')
@@ -168,7 +178,7 @@ export function menus(control,audio,actions){
   $('record').textContent=tr('Рекорды   /   ','Bests   /   ')+(best.score||0)+tr(' очк.  ·  ',' pts  ·  ')+(best.distance||0)+tr(' м',' m')
   $('startText').textContent=home?tr('Начать забег','Start run'):pause?tr('Продолжить','Resume'):tr('Ещё раз','Run again')
   $('alt').textContent=home?tr('Прогулка','Free roam'):tr('В главное меню','Main menu')
-  sheet(null)
+  sheet(home&&board.openOnLoad()?'leaders':null)
  }
  return {show,label,syncSound,back}
 }

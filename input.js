@@ -31,6 +31,10 @@ export function controls(canvas,player,settings,actions){
    const k=e.code
    if(e.metaKey||e.altKey||e.ctrlKey)return
    if(!active){
+    if(e.target.matches('input[type="text"]')){
+     if(k==='Escape')e.target.blur()
+     return
+    }
     if(e.repeat)return
     if(k==='Escape')actions.back()
     if(k==='KeyM')actions.mute()

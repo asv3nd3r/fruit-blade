@@ -23,6 +23,21 @@ const translations = {
   "On": "Вкл.",
   "Lightning flashes": "Вспышки молнии",
   "Controls": "Управление",
+  "Leaderboard": "Рейтинг",
+  "Today": "Сегодня",
+  "This week": "Неделя",
+  "All time": "Всё время",
+  "Ranking period": "Период рейтинга",
+  "Player": "Игрок",
+  "Score": "Очки",
+  "Distance": "Путь",
+  "Public nickname": "Ник в рейтинге",
+  "Post score": "В рейтинг",
+  "No scores yet": "Пока нет рекордов",
+  "Finish a run and post your score to take the lead.": "Заверши забег и отправь свои очки, чтобы занять первое место.",
+  "Start run": "Начать забег",
+  "Try again": "Повторить",
+  "Refresh leaderboard": "Обновить рейтинг",
   "Settings": "Настройки",
   "Headphones recommended": "Лучше в наушниках",
   "Flashlight": "Фонарь",
@@ -53,8 +68,8 @@ while(walker.nextNode()){
   bindings.push(()=>{node.data=ru?russian:english})
  }
 }
-for(const elem of document.querySelectorAll('[aria-label], [title]')){
- for(const attr of ['aria-label','title']){
+for(const elem of document.querySelectorAll('[aria-label], [title], [placeholder]')){
+ for(const attr of ['aria-label','title','placeholder']){
   const en = elem.getAttribute(attr)
   if(en && Object.hasOwn(translations,en))bindings.push(()=>elem.setAttribute(attr,ru?translations[en]:en))
  }

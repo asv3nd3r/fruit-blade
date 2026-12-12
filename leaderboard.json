@@ -1,0 +1,22 @@
+{
+  "gameName": "Fruit Blade",
+  "fields": [
+    { "name": "score", "type": "int", "min": 100, "max": 500000000 },
+    { "name": "distance", "type": "int", "min": 0, "max": 200000 },
+    { "name": "sliced", "type": "int", "min": 1, "max": 150000, "public": false },
+    { "name": "seconds", "type": "int", "min": 1, "max": 21600, "duration": true, "public": false }
+  ],
+  "boards": [
+    { "slug": "daily", "period": "daily", "sort": [["score","desc"],["distance","desc"]], "keep": "best" },
+    { "slug": "weekly", "period": "weekly", "sort": [["score","desc"],["distance","desc"]], "keep": "best" },
+    { "slug": "all", "period": "all", "sort": [["score","desc"],["distance","desc"]], "keep": "best" }
+  ],
+  "rules": [
+    { "type": "min_per", "field": "score", "per": "sliced", "ratio": 100, "offset": 0 },
+    { "type": "max_per", "field": "score", "per": "sliced", "ratio": 3000, "offset": 0 },
+    { "type": "max_per", "field": "distance", "per": "seconds", "ratio": 9, "offset": 0 },
+    { "type": "max_per", "field": "sliced", "per": "seconds", "ratio": 6, "offset": 0 },
+    { "type": "max_rate", "field": "sliced", "per_second": 6 }
+  ],
+  "allowedOrigins": ["https://asv3nd3r.github.io"]
+}

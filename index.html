@@ -262,14 +262,143 @@ body.touch #cells i{width:19px;height:5px}
  #mix input{height:29px}#playlist #audition{width:40px;height:40px}#playlist{margin-bottom:1.5vh}
  #mixHint{max-width:none;margin-top:3px}
 }
+/* Route 217 leaderboard */
+.symbols{position:absolute;width:0;height:0;overflow:hidden}
+#rankingButton{font-size:15px;font-weight:650;gap:9px;text-shadow:0 1px 6px #000}
+#rankingButton svg,#receipt{color:var(--sun)}
+#rankingButton:disabled{color:var(--sun);cursor:default}
+#menu:has(#panel.ranked){background:linear-gradient(90deg,#020910f7,#030b14e3 33%,#02091272 66%,#03091222)}
+#panel.ranked{width:min(590px,89vw);height:min(73vh,740px);display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:8px}
+#panel.ranked>.row{position:static;background:none;flex:none}
+#panelTitle:focus{outline:none}
+#panel.ranked h2{font-size:clamp(27px,min(6vw,5.7vh),52px);font-style:italic}
+#leaders{min-height:0;display:flex;flex-direction:column;gap:clamp(8px,1.65vh,17px);margin-top:clamp(14px,2.5vh,27px)}
+#periods{display:flex;gap:clamp(18px,3vw,40px);border-bottom:1px solid #d4e9f43d;flex:none}
+#periods button{position:relative;min-height:42px;justify-content:center;font-weight:650;font-size:clamp(14px,1.25vw,18px);color:#cad5dc}
+#periods button:hover,#periods button[aria-pressed=true]{color:var(--sun)}
+#periods button[data-board]:after{content:"";height:3px;background:var(--sun);position:absolute;bottom:-1px;left:0;width:100%;transform:scaleX(0) skew(-26deg);transition:transform .2s}
+#periods button[aria-pressed=true]:after{transform:scaleX(1) skew(-26deg)}
+#periods button:focus-visible{outline-offset:1px}
+#refreshBoard{margin-left:auto;width:34px}
+#refreshBoard:disabled svg{animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#scores{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;animation:appear .25s both}
+#scores table{border-spacing:0;width:100%;font-size:clamp(14px,1.85vh,18px);font-variant-numeric:tabular-nums;text-align:left;line-height:1.15;table-layout:fixed}
+#scores th,#scores td{padding:0 7px;height:clamp(33px,4.32vh,49px);white-space:nowrap}
+#scores th{color:#b2c0ca;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;height:30px;background:#09131d;position:sticky;top:0;z-index:1}
+#scores td{border-bottom:1px solid #d4e9f420}
+#scores :is(th,td):first-child{width:11%;font-family:var(--mono);color:#b9c5ce}
+#scores :is(th,td):nth-child(3){width:24%;text-align:right}
+#scores :is(th,td):last-child{width:21%;text-align:right}
+#scores td:nth-child(3){font-weight:750}
+#scores td:last-child{font-size:.9em;color:#c1cdd6}
+#scores .podium td:first-child,#scores .mine td{color:var(--sun);font-weight:700}
+#scores .mine{background:#ffca5417;box-shadow:inset 3px 0 var(--sun)}
+#scores tfoot{position:sticky;bottom:0;background:#08121d}
+#scores td:nth-child(2){display:flex;align-items:center;gap:.5em;font-weight:560}
+#scores bdi{overflow:hidden;text-overflow:ellipsis}
+#scores small{font:700 .71em var(--mono);text-transform:uppercase;letter-spacing:.07em}
+#rankStatus,#postHint,#noScores p{color:#c6d1d9;font-size:14px;line-height:1.4;max-width:none}
+#rankStatus:empty,#postHint:empty,#rankFoot:has(#rankStatus:empty){display:none}
+#rankFoot{gap:12px;flex:none}
+#rankPlay{color:var(--sun);font-weight:650;gap:4px;font-size:14px;min-height:32px;white-space:nowrap}
+#rankPlay:hover svg{transform:translateX(2px)}
+#noScores{padding:clamp(10px,4.7vh,58px) 0 2vh;display:flex;align-items:flex-start;flex-direction:column;gap:8px;animation:rise .32s ease-out both}
+#noScores>svg{color:var(--sun);width:50px;height:50px;margin-bottom:9px;stroke-width:1.45}
+#noScores strong{font-size:clamp(22px,3.8vh,38px);line-height:1.1;letter-spacing:-.03em}
+#noScores p{max-width:28em;font-size:16px}
+#noScores .primary{margin-top:1.6vh;font-size:16px;min-height:48px}
+#postRun{margin-top:2.7vh}
+#scoreForm{display:flex;gap:9px;max-width:405px}
+#nick{background:#06121ccb;border:1px solid #c6deed80;border-radius:4px;font:inherit;font-size:16px;color:var(--ink);padding:9px 12px;min-width:0;flex:1;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#nick::placeholder{color:#bfccd4}
+#nick[aria-invalid]{border-color:#ff777c}
+#sendScore{color:var(--sun);background:#09121ca6;border:1px solid #ffca5490;border-radius:4px 4px 14px 4px;font-size:15px;font-weight:650;min-height:44px;padding:7px 15px;gap:8px}
+#sendScore:hover{background:#ffca541a}
+#sendScore:disabled{opacity:.55}
+#postHint{margin-top:7px;font-size:13px}
+#receipt{min-height:38px;font-weight:650}
+#receipt svg:last-child{width:1em}
+#menu:has(#postRun:not([hidden])){overflow:auto;touch-action:pan-y}
+@media(max-width:760px){
+ #menu:has(#panel.ranked){background:linear-gradient(90deg,#020913ef,#021021b8)}
+ #panel.ranked{width:100%;padding:6px 3px}
+ #panel.ranked>.row{gap:8px}
+ #panel.ranked h2{font-size:clamp(23px,7.5vw,40px)}
+ #panel.ranked .back{gap:3px;font-size:14px}
+ #scores table{font-size:14px}
+ #scores td,#scores th{padding:0 4px}
+ #scores th{font-size:10px;letter-spacing:.04em}
+ #periods{gap:4.4vw}
+ #periods button{font-size:14px;min-height:39px}
+ #rankingButton{font-size:14px}
+ #scores td:nth-child(2){gap:4px}
+ #scoreForm{gap:6px}
+ #sendScore{font-size:14px;padding:6px 10px;gap:5px}
+ #nick{padding:8px}
+ #postHint{font-size:12px}
+}
+@media(max-width:560px){
+ #rankingButton span{display:none}
+ #rankingButton{font-size:18px}
+ #menu:has(#panel.ranked){background:linear-gradient(0deg,#020912ef 20%,#020911c9 75%,#020912bf)}
+ #scores :is(th,td):nth-child(3){width:29%}
+ #scores :is(th,td):last-child{width:25%}
+ #scores td:nth-child(3){font-size:.95em}
+ #scores td:last-child{font-size:.86em}
+}
+@media(max-width:365px){
+ #periods{gap:12px}
+ #periods button{font-size:13px}
+ #scores table{font-size:12px}
+ #scores th{font-size:9px}
+ #panel.ranked h2{font-size:21px}
+ #sendScore svg{display:none}
+}
+@media(max-height:620px){
+ #panel.ranked{max-height:calc(100dvh - 100px)}
+ #panel.ranked h2{font-size:24px}
+ #leaders{gap:6px;margin-top:5px}
+ #periods button{min-height:32px}
+ #noScores{padding:6px 0;gap:5px;overflow:auto;touch-action:pan-y}
+ #noScores>svg{display:none}
+ #noScores strong{font-size:19px}
+ #noScores p,#rankStatus{font-size:13px;max-width:none}
+ #noScores .primary{margin-top:4px;min-height:36px;font-size:14px}
+ #menu:has(#postRun:not([hidden])) #copy{max-width:none}
+ #postRun{margin-top:1.8vh}
+ #postHint{font-size:12px;margin-top:4px}
+ #nick,#sendScore{min-height:36px;padding:4px 9px}
+ #menu:has(#postRun:not([hidden])) #state{margin:1.4vh 0;font-size:30px}
+}
+@media(max-height:390px){
+ #menu:has(#postRun:not([hidden])) #record{display:none}
+ #menu:has(#postRun:not([hidden])) #actions{margin-top:1.8vh}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #menu:has(#panel.ranked){background:linear-gradient(90deg,#030b13f7,#030b13da 65%,#030b1360)}
+ #menu:has(#panel.ranked) footer{display:none}
+ #panel.ranked{height:calc(100dvh - 66px);max-height:none}
+ #scores table{font-size:13px}
+ #scores td{height:29px}
+ #scores th{height:24px}
+}
+@media(max-width:365px) and (orientation:portrait){
+ #actions{gap:12px}
+ #actions .primary{min-width:0;padding:0 14px;gap:1em}
+}
 </style>
 </head>
 <body>
+<svg class="symbols" aria-hidden="true"><symbol id="cup" viewBox="0 0 24 24">
+ <path d="M6 3h12v5c0 4.7-2.6 8-6 8s-6-3.3-6-8zM6 5H2v1a6 6 0 0 0 5.3 6M18 5h4v1a6 6 0 0 1-5.3 6M12 16v3m-4 2h8m-6 0 2-2 2 2"/>
+</symbol></svg>
 <canvas id="game" tabindex="-1" aria-label="Fruit Blade. First-person game."></canvas>
 <div class="layer" id="menu" hidden>
  <header>
   <div class="meta" aria-label="Rainy pass"><svg viewBox="0 0 51 32" aria-hidden="true"><path d="M2 27 17 6l7 10L34 2l15 25H2ZM16 27l9-12m4-6 4 3 4-2 4 4M13 12l4 2 3-3"/></svg><span class="jp" lang="ja">雨の峠</span></div>
   <div class="row">
+   <button id="rankingButton" aria-label="Leaderboard" aria-controls="leaders" hidden><svg aria-hidden="true"><use href="#cup"/></svg><span>Leaderboard</span></button>
    <button id="language" aria-label="Язык / Language">EN</button>
    <button id="speaker" aria-label="Audio" aria-pressed="true" title="Audio · M"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="slash" d="m16 9 6 6m-6 0 6-6"/></svg></button>
    <button id="full" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
@@ -281,13 +410,46 @@ body.touch #cells i{width:19px;height:5px}
   <h2 id="state" hidden></h2>
   <p id="copy"></p>
   <div id="record" hidden></div>
+  <div id="postRun" hidden>
+   <form id="scoreForm" novalidate>
+    <input id="nick" type="text" maxlength="20" aria-label="Public nickname" aria-describedby="postHint" placeholder="Public nickname" spellcheck="false" autocapitalize="off" autocomplete="off" enterkeyhint="send">
+    <button type="submit" id="sendScore"><svg aria-hidden="true"><use href="#cup"/></svg>Post score</button>
+   </form>
+   <button id="receipt" hidden><svg aria-hidden="true"><use href="#cup"/></svg><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+   <p id="postHint" role="status"></p>
+  </div>
   <div class="row" id="actions">
    <button class="primary" id="start"><span id="startText">Start game</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
    <button class="secondary" id="alt"></button>
   </div>
  </main>
  <section id="panel" hidden>
-  <div class="row"><h2 id="panelTitle"></h2><button class="back" id="back"><svg viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7"/></svg>Back</button></div>
+  <div class="row"><h2 id="panelTitle" tabindex="-1"></h2><button class="back" id="back"><svg viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7"/></svg>Back</button></div>
+  <div id="leaders" hidden>
+   <div id="periods" role="group" aria-label="Ranking period">
+    <button data-board="daily">Today</button>
+    <button data-board="weekly">This week</button>
+    <button data-board="all">All time</button>
+    <button id="refreshBoard" aria-label="Refresh leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.4 8.4 0 1 0-.7 7M20 4v6h-6"/></svg></button>
+   </div>
+   <div id="scores" hidden>
+    <table aria-labelledby="panelTitle">
+     <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Distance</th></tr></thead>
+     <tbody id="topRows"></tbody>
+     <tfoot id="myRow"></tfoot>
+    </table>
+   </div>
+   <div id="noScores" hidden>
+    <svg aria-hidden="true"><use href="#cup"/></svg>
+    <strong>No scores yet</strong>
+    <p>Finish a run and post your score to take the lead.</p>
+    <button id="firstRun" class="primary">Start run<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+   </div>
+   <div class="row" id="rankFoot"><p id="rankStatus" role="status"></p>
+    <button id="rankPlay" hidden>Start run<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+   </div>
+   <button id="retryBoard" class="secondary" hidden>Try again</button>
+  </div>
   <div id="keys" hidden></div>
   <div id="prefs" hidden>
    <label class="item">Field of view <span class="angleRow"><output id="angle" for="fov">74°</output><input type="range" min="50" max="105" value="74" id="fov" aria-label="Field of view"></span></label>

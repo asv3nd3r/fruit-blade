@@ -90,7 +90,7 @@ async function launch(){
   mode=next;redraw=true;frameStart=0
   if(mode!=='play'){control.pause();audio.pause()}
   if(mode==='pause'||mode==='fail')saveBest(ai.stats,player.distance)
-  menu.show(mode,ai.stats,elapsed,Math.floor(player.distance))
+  menu.show(mode,ai.stats,elapsed,Math.floor(player.distance),freshRun)
   if(mode==='play'){control.play();audio.start(ai.stats.free,freshRun)}
  }
  function fresh(free,home=false){

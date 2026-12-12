@@ -1,0 +1,17 @@
+{
+  "name": "fruit-blade",
+  "version": "1.1.0",
+  "private": true,
+  "description": "A first-person fruit slicing arcade run on an endless mountain pass in Japan.",
+  "type": "module",
+  "scripts": {
+    "start": "node dev.mjs",
+    "pack": "node build.mjs --offline",
+    "build": "node build.mjs",
+    "test": "node verify.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.180.0"
+  }
+}

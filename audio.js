@@ -1,0 +1,284 @@
+import {clips} from './clips.js'
+import {Score,autoTrack,trackOffset} from './score.js'
+const asset=name=>window._files?.[name+'.mp3']||'assets/'+name+'.mp3'
+const rand=(a,b)=>a+Math.random()*(b-a)
+const fruits=[['melon-a','melon-b'],['orange-a','orange-c'],['apple-a','apple-b'],['kiwi-a','kiwi-b'],['dragon-b','dragon-c']]
+const swishes=['swish-a','swish-d','swish-e','swish-f']
+const steps=['step-a','step-b','step-c','step-e','step-f']
+const scale=[2,5,7,9,12,14,17,19,21,24]
+function gain(ctx,to,v=1){
+ const node=ctx.createGain()
+ node.gain.value=v;node.connect(to)
+ return node
+}
+const level=value=>Math.pow(value/100,1.35)
+const smooth=(ctx,param,v,t=.035)=>param.setTargetAtTime(v,ctx.currentTime,t)
+
+// Sound assets are local to the build. Do not block the first frame on audio.
+export class Sound{
+ constructor(settings){
+  this.settings=settings
+  this.buffers=new Map()
+  this.previous={}
+  this.voices=new Set()
+  this.free=false
+  this.reset()
+ }
+ get muted(){return this.settings.muted}
+ get selected(){
+  const mode=this.settings.track
+  if(mode!=='auto')return mode
+  return !this.atHome&&this.score?.mode==='auto'&&this.score?.current&&this.score.free===this.free?
+   this.score.current.name:autoTrack(this.free,0,0)
+ }
+ reset(){
+  for(const voice of this.voices)voice.stop()
+  this.voices.clear()
+  this.slow=false;this.lastCut=this.lastRustle=this.lastNote=this.lastFocus=this.lastSwing=-99
+  this.landmark=0
+  if(this.ctx){
+   this.low.frequency.cancelScheduledValues(this.ctx.currentTime)
+   this.low.frequency.value=19000
+   this.duck.gain.cancelScheduledValues(this.ctx.currentTime)
+   this.duck.gain.value=1
+  }
+ }
+ async load(name,ctx=this.ctx){
+  if(this.buffers.has(name))return this.buffers.get(name)
+  const task=fetch(asset(name)).then(r=>{
+   if(!r.ok)throw Error('audio unavailable')
+   return r.arrayBuffer()
+  }).then(b=>ctx.decodeAudioData(b)).catch(()=>{
+   this.buffers.delete(name)
+   return null
+  })
+  this.buffers.set(name,task)
+  return task
+ }
+ init(){
+  const c=this.ctx=new AudioContext()
+  const limiter=c.createDynamicsCompressor()
+  limiter.threshold.value=-8;limiter.knee.value=7;limiter.ratio.value=9
+  limiter.attack.value=.003;limiter.release.value=.18
+  limiter.connect(c.destination)
+  this.out=gain(c,limiter,0)
+  this.fx=gain(c,this.out)
+  this.low=c.createBiquadFilter()
+  this.low.type='lowpass';this.low.Q.value=-2;this.low.frequency.value=19000
+  this.low.connect(this.out)
+  this.world=gain(c,this.low)
+  this.duck=gain(c,this.low)
+  this.music=gain(c,this.duck)
+  this.score=new Score(c,this.music,name=>this.load(name))
+  this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
+  const data=this.noise.getChannelData(0)
+  for(let i=0;i<data.length;i++)data[i]=rand(-1,1)
+ }
+ start(free,fresh){
+  this.stopPreview()
+  if(!this.ctx){
+   try{this.init()}catch{this.ctx=null;return}
+  }
+  const c=this.ctx
+  c.resume().catch(()=>{})
+  if(fresh)this.reset()
+  this.atHome=false
+  this.free=free
+  this.mix()
+  if(!this.bank)this.load('foley').then(b=>{this.bank=b})
+  this.bed('rain',.60)
+  this.bed('cedars',.73)
+  if(this.settings.music>0&&!this.muted)this.score.start(this.settings.track,free,fresh)
+  else this.score.start(null,free,fresh)
+ }
+ bed(name,volume){
+  if(this[name])return
+  this[name]=true
+  this.load(name).then(b=>{
+   if(!b){this[name]=false;return}
+   const c=this.ctx,src=c.createBufferSource(),v=gain(c,this.world,0)
+   src.buffer=b;src.loop=true;src.connect(v);src.start()
+   smooth(c,v.gain,volume,.25)
+  })
+ }
+ mix(){
+  const s=this.settings
+  if(this.ctx){
+   const c=this.ctx
+   smooth(c,this.out.gain,s.muted?0:.89)
+   smooth(c,this.music.gain,level(s.music)*1.11)
+   smooth(c,this.fx.gain,level(s.effects)*1.47)
+   smooth(c,this.world.gain,level(s.ambience))
+  }
+  if(this.preview)smooth(this.preview.ctx,this.preview.vol.gain,s.muted?0:level(s.music)*.98)
+ }
+ mute(){
+  this.settings.muted=!this.muted
+  this.mix()
+  if(!this.muted&&this.ctx?.state==='running'&&this.settings.music>0&&!this.score.mode){
+   this.score.start(this.settings.track,this.free,false)
+  }
+ }
+ pause(){this.ctx?.suspend().catch(()=>{})}
+ // Audition through a separate context so opening the mixer cannot resume a paused run.
+ async audition(name){
+  this.stopPreview()
+  let state
+  try{
+   const ctx=new AudioContext()
+   state=this.preview={ctx,vol:gain(ctx,ctx.destination,0)}
+   const [b]=await Promise.all([this.load('music-'+name,ctx),ctx.resume()])
+   if(state!==this.preview)return false
+   if(!b){this.stopPreview();return false}
+   this.mix()
+   const src=ctx.createBufferSource()
+   src.buffer=b;src.loop=true;src.connect(state.vol)
+   src.start(0,this.settings.track==='auto'?trackOffset(name):0)
+   return true
+  }catch{
+   if(this.preview===state)this.stopPreview()
+   return false
+  }
+ }
+ stopPreview(){
+  if(!this.preview)return
+  const {ctx,vol}=this.preview
+  this.preview=null
+  smooth(ctx,vol.gain,0,.01)
+  setTimeout(()=>ctx.close().catch(()=>{}),60)
+ }
+ pick(key,options){
+  let i=Math.floor(Math.random()*options.length)
+  if(this.previous[key]===i)i=(i+1)%options.length
+  this.previous[key]=i
+  return options[i]
+ }
+ // Short cues share one decoded bank. A negative/positive pan follows the player.
+ play(name,amp,pan=0,rate=1,delay=0,bus=this.fx,sweep=0){
+  const c=this.ctx
+  if(!c||!this.bank){return false}
+  if(this.muted)return true
+  const [offset,length]=clips[name],t=c.currentTime+delay
+  const src=c.createBufferSource(),st=c.createStereoPanner()
+  src.buffer=this.bank;src.playbackRate.value=rate
+  st.pan.value=pan
+  if(sweep){
+   st.pan.setValueAtTime(pan,t)
+   st.pan.linearRampToValueAtTime(-pan,t+sweep)
+  }
+  src.connect(st).connect(gain(c,bus,amp))
+  this.voices.add(src)
+  src.onended=()=>this.voices.delete(src)
+  src.start(t,offset)
+  src.stop(t+length/rate)
+  return true
+ }
+ dip(depth,release){
+  const c=this.ctx,t=c.currentTime,g=this.duck.gain
+  const v=g.value
+  g.cancelScheduledValues(t)
+  g.setValueAtTime(v,t);g.linearRampToValueAtTime(Math.min(v,depth),t+.02)
+  g.setTargetAtTime(1,t+.055,release)
+ }
+ update(player,stats){
+  if(!this.ctx)return
+  const c=this.ctx,t=c.currentTime
+  this.score.update(player.distance,stats.combo)
+  const slow=player.aim>.5
+  if(slow!==this.slow){
+   this.slow=slow
+   smooth(c,this.low.frequency,slow?1400:19000,slow ? .08 : .17)
+   if(slow&&t-this.lastFocus>1.5){
+    this.play('focus',.33,0,1.28)
+    this.lastFocus=t
+   }
+  }
+  // An overlook with a pagoda and a row of torii recur in each group of road segments.
+  const mark=Math.floor((player.distance+95)/144)
+  if(mark>this.landmark){
+   this.landmark=mark
+   this.play('shrine',.23,.54,.697,0,this.world)
+   this.play('bell',.079,-.31,.66,2.4,this.world)
+  }
+ }
+ step(a,pan){
+  const name=a>1.4?'land':this.pick('step',steps)
+  const volume=name==='land' ? .28 : name==='step-c' ? .075 : name==='step-e' ? .125 : .18
+  if(!this.play(name,a*volume,pan,rand(.91,1.09))){
+   this.hiss(.16,a*.28,370,pan)
+  }
+ }
+ thunder(){
+  if(!this.play(this.pick('sky',['thunder-a','thunder-b']),.85,rand(-.35,.35),rand(.91,1.05),0,this.world)){
+   this.hiss(3.38,1.3,115,-.2,this.world)
+  }
+ }
+ rustle(side,bend){
+  if(!this.ctx)return
+  const t=this.ctx.currentTime
+  if(t-this.lastRustle<.085)return
+  const power=t-this.lastRustle<.23 ? .55 : 1
+  this.lastRustle=t
+  const pan=(bend ? .42 : .72)*side
+  const sound=bend?'spring':this.pick('bush',['leaves-a','leaves-b'])
+  if(!this.play(sound,.23*power,pan,rand(.84,1.16)))this.hiss(.27,.076,3100,pan)
+  if(bend||Math.random()<.32)this.play('hop',.10*power,pan*.64,rand(.68,1.04),.072)
+ }
+ slash(side){
+  if(!this.ctx)return
+  const t=this.ctx.currentTime
+  const strength=t-this.lastSwing<.59 ? rand(.55,.74) : 1
+  this.lastSwing=t
+  const rate=rand(.9,1.08)*(this.slow ? .8 : 1)
+  if(!this.play(this.pick('air',swishes),.36*strength,side*.47,rate,0,this.fx,.24)){
+   this.hiss(.24,.24,1150,side*.38)
+  }
+  this.play('swish-b',rand(.09,.19)*strength,-side*.2,rand(.76,1.04),.038)
+ }
+ slice(id,combo,perfect,side){
+  if(!this.ctx)return
+  const t=this.ctx.currentTime
+  const strength=t-this.lastCut<.083 ? .56 : 1
+  this.lastCut=t
+  const p=side*rand(.08,.29)
+  const rate=rand(.92,1.085)*(this.slow ? .84 : 1)
+  const kind=this.pick('fruit'+id,fruits[id])
+  if(!this.play(kind,.68*strength,p,rate))this.hiss(.18,.45,1520,p)
+  this.play('juice',(id===0 ? .43 : .24)*strength,-p*.68,rand(.97,1.47),.012)
+  if(t-this.lastNote>.143){
+   this.lastNote=t
+   // The sampled koto is C4. Keep the combo notes within the score's D minor pentatonic scale.
+   const note=scale[combo<=10?combo-1:4+(combo-11)%6]
+   const pitch=2**(note/12)
+   if(!this.play('koto',perfect ? .265 : .137,0,pitch,.024))this.tone(261.63*pitch,.05)
+   if(perfect||combo%10===0)this.play('bell',.095,0,.54,.053)
+   this.dip(perfect ? .68 : .83,.12)
+  }
+ }
+ hurt(){
+  if(!this.ctx)return
+  this.play('thud',.68,0,.77)
+  this.play('spring',.33,.12,.56,.083)
+  this.tone(91,.12)
+  this.dip(.42,.3)
+ }
+ tick(){this.tone(327,.07)}
+ // Immediate feedback while the sample bank is downloading or unavailable.
+ tone(f,amp){
+  const c=this.ctx;if(!c)return
+  const t=c.currentTime,src=c.createOscillator(),g=gain(c,this.fx,amp)
+  src.frequency.value=f;src.frequency.exponentialRampToValueAtTime(.66*f,t+.15)
+  g.gain.exponentialRampToValueAtTime(.0001,t+.22)
+  src.connect(g);src.start();src.stop(t+.23)
+ }
+ hiss(duration,amp,hz,pan,bus=this.fx){
+  const c=this.ctx;if(!c)return
+  const t=c.currentTime,src=c.createBufferSource(),filter=c.createBiquadFilter(),st=c.createStereoPanner()
+  filter.type='bandpass';filter.frequency.value=hz;st.pan.value=pan
+  const g=gain(c,bus,0)
+  g.gain.linearRampToValueAtTime(amp,t+.02)
+  g.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  src.buffer=this.noise;src.loop=true;src.connect(filter).connect(st).connect(g)
+  src.start(t);src.stop(t+duration)
+ }
+}

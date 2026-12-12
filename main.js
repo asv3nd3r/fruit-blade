@@ -1,0 +1,169 @@
+import {point,heading} from './world.js'
+
+import {tr} from './locale.js'
+import {makeView} from './renderer.js'
+import {Motor,clamp} from './motor.js'
+import {Sound} from './audio.js'
+import {swordRig} from './field.js'
+import {mission} from './combat.js'
+import {controls} from './input.js'
+import {menus,config,saveBest} from './menu.js'
+const $=id=>document.getElementById(id)
+const canvas=$('game')
+const {sin,cos,exp,max,min,atan2,abs,PI}=Math
+const set=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v}
+const cells=Array.from($('cells').children)
+function status(player,st,control,elapsed,hidden){
+ $('hud').hidden=hidden
+ $('damage').style.opacity=st.hurt*.94
+ if(hidden)return
+ const {free,nearest,kills,shield,score,combo}=st
+ const dist=Math.floor(player.distance)+tr(' м',' m')
+ set('obj',free?tr('Прогулка','Free roam'):score.toLocaleString(document.documentElement.lang)+' '+tr('очк.','pts'))
+ set('howfar',dist+(free?'':'   /   '+tr('Разрезано ','Sliced ')+kills))
+ $('chain').hidden=free||!combo
+ set('chainLabel',tr('Серия ','Combo ')+combo)
+ $('meter').style.transform='scaleX('+st.comboTime+')'
+ $('vitals').hidden=free
+ cells.forEach((c,i)=>c.classList.toggle('empty',shield<=i))
+ $('center').classList.toggle('focus',player.aim>.68)
+ $('center').classList.toggle('match',!!st.target)
+ $('center').style.setProperty('--spread',(9+player.bob*4+player.kick*6)+'px')
+ $('confirm').style.opacity=String(clamp(st.flash*8))
+ $('lamp').classList.toggle('lit',!!player.light)
+ $('lamp').setAttribute('aria-pressed',String(!!player.light))
+ const perfect=st.precise>0
+ const message=perfect?tr('Точно!  ×3','Perfect!  ×3'):player.aim>.63?tr('Замедление','Slow motion'):''
+ $('info').style.opacity=message?'1':'0'
+ if(message)set('info',message)
+ let hint=''
+ if(elapsed<7.5&&kills===0){
+  hint=control.touch?(free?tr('Слева движение  ·  Справа обзор','Left to move  ·  Right to look'):tr('Слева движение  ·  Нажми на меч для взмаха','Move on the left  ·  Tap the sword to slice')):
+    tr('WASD  Идти   ·   Shift  Бег   ·   ','WASD  Move   ·   Shift  Run   ·   ')+
+    (free?tr('F  Фонарь   ·   H  Интерфейс','F  Light   ·   H  HUD'):tr('ЛКМ / E  Взмах   ·   Q  Замедление','Click / E  Slice   ·   Q  Slow motion'))
+ }
+ if(hint)set('note',hint)
+ $('note').style.opacity=hint?'1':'0'
+ const marker=$('bearing')
+ let show=false
+ if(nearest&&!free){
+  const dir=nearest.root.position.clone().sub(player.view.position).applyQuaternion(player.view.quaternion.clone().invert())
+  const x=dir.x,y=-dir.y
+  const k=Math.tan(player.view.fov*PI/360)
+  show=dir.z>=0||abs(x)>-.88*dir.z*k*player.view.aspect||abs(y)>-.81*dir.z*k
+  if(show){
+    let a=atan2(y,x)
+    if(dir.z>=0&&Math.abs(x)<.5)a=x<0?Math.PI:0
+    marker.style.left=(50+42*cos(a))+'%';marker.style.top=(50+34*sin(a))+'%'
+    marker.style.transform='translate(-50%,-50%) rotate('+(a+PI/2)+'rad)'
+  }
+ }
+ marker.toggleAttribute('hidden',!show)
+}
+async function launch(){
+ const api=await makeView(canvas),audio=new Sound(config)
+ const player=new Motor(api.world,api.camera,audio,config),pose=swordRig(api),ai=mission(api,audio)
+ let mode='menu',elapsed=0,t=0,frameStart=0,hidden=false,redraw=true
+ let stormAt=10.83,thunderAt=Infinity,stormStart=-99,frames=0,dtSum=0,budget=0
+ let lastFrame=0
+ const actions={
+  lamp(){player.light=1-player.light;audio.tick()},
+  hide(){hidden=!hidden},
+  mute(){audio.mute();menu.syncSound()},
+  quality(){
+    frames=0;dtSum=0
+    budget=[control.touch?995000:1790000,control.touch?1800000:3040000,794000][config.quality]
+    api.fit(budget);redraw=true
+  },
+  refresh(){redraw=true},
+  back(){if(!menu.back()&&mode==='pause')actions.start()},
+  pause(){if(mode==='play')go('pause')},
+  start(){
+   if(mode==='menu'||mode==='fail')fresh(false)
+   else if(mode==='pause')go('play')
+  },
+  alt(){if(mode==='menu')fresh(true);else fresh(false,true)}
+ }
+ const control=controls(canvas,player,config,actions)
+ const menu=menus(control,audio,actions)
+ function go(next,freshRun=false){
+  mode=next;redraw=true;frameStart=0
+  if(mode!=='play'){control.pause();audio.pause()}
+  if(mode==='pause'||mode==='fail')saveBest(ai.stats,player.distance)
+  menu.show(mode,ai.stats,elapsed,Math.floor(player.distance))
+  if(mode==='play'){control.play();audio.start(ai.stats.free,freshRun)}
+ }
+ function fresh(free,home=false){
+  player.reset();ai.reset(free)
+  elapsed=0;hidden=false;stormStart=-99;stormAt=t+10.83;thunderAt=Infinity
+  go(home?'menu':'play',true)
+ }
+ function weather(){
+  if(t>=stormAt){
+   stormStart=t;thunderAt=t+2.36;stormAt=t+16+11*Math.random()
+  }
+  if(t>=thunderAt){thunderAt=Infinity;if(mode==='play')audio.thunder()}
+  const x=t-stormStart
+  return config.lightning?1.+.85*exp(-((x/.13)**2))+.43*exp(-(((x-.31)/.31)**2)):1.
+ }
+ function tick(dt){
+  const home=mode==='menu',playing=mode==='play'
+  const movement=config.motion?1:0
+  if(home||playing)t+=dt
+  const buttons=playing?control.read(dt):null
+  if(playing){
+   if(!ai.stats.dead){
+    elapsed+=dt
+    // Substeps keep road contacts and jumps stable when the renderer is busy.
+    for(let left=dt;left>1e-6;left-=1/100)player.update(min(.01,left),buttons,movement,elapsed)
+   }
+  }
+  player.pose(t,movement,home)
+  ai.update(dt,t,player,home)
+  if(playing)audio.update(player,ai.stats)
+  if(!home){
+   if(playing&&buttons.slash&&ai.swing(player,buttons.tapped))control.swung()
+   pose(player,t,movement,ai.stats.phase)
+  }
+  api.draw(t,player,weather(),home)
+  if(playing){
+   const st=ai.stats
+   status(player,st,control,elapsed,hidden)
+   if(st.done)go('fail')
+  }
+ }
+ function loop(ms){
+  if(!document.hidden&&(redraw||mode==='play'||mode==='menu'&&ms-lastFrame>1000/31)){
+   const dt=frameStart&&(mode==='play'||mode==='menu')?clamp((ms-frameStart)*.001,0,.093):0
+   frameStart=ms;lastFrame=ms;redraw=false
+   tick(dt)
+   if(dt>0&&mode==='play'&&!config.quality&&budget>900000){
+    frames++;dtSum+=dt
+    if(frames>=76){
+     if(dtSum>2.31){budget=max(790000,budget*.59);api.fit(budget)}
+     dtSum=frames=0
+    }
+   }
+  }
+  requestAnimationFrame(loop)
+ }
+ window.addEventListener('resize',()=>redraw=true)
+ document.addEventListener('visibilitychange',()=>{frameStart=0})
+ actions.quality();fresh(false,true);tick(0)
+ if(DEV)window.lab={point,heading,tick,config,api,player,ai,control,audio,actions,get mode(){return mode},get elapsed(){return elapsed}}
+ window.ready=true
+ $('load').style.opacity=0;setTimeout(()=>$('load').remove(),520)
+ requestAnimationFrame(loop)
+}
+function fail(msg){
+ window.failure=String(msg)
+ if(!$('load')){
+   let notice=document.createElement('div');notice.id='load';notice.className='layer'
+   notice.append(document.createElement('p'));document.body.append(notice)
+ }
+ $('load').style.opacity=1
+ document.querySelector('#load p').textContent=tr("Не удалось запустить 3D. Открой файл в браузере с WebGL 2 и аппаратным ускорением. Если вкладка потеряла графический контекст, перезагрузи её.","Could not load the game. Check your connection and reload in a browser with WebGL 2 and hardware acceleration enabled.")
+ document.querySelector('.bar')?.remove()
+}
+canvas.addEventListener('webglcontextlost',()=>fail('WebGL context lost'))
+launch().catch(e=>{console.error(e);fail(e)})
